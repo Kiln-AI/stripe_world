@@ -190,6 +190,20 @@ class TestBucketB:
                 livemode=True,
             )
 
+    def test_unwired_catalogued_op_refuses_cleanly(self, instance: seahaven.Instance) -> None:
+        """PostInvoicesCreatePreview is catalogued but its route is an unwired placeholder: it
+        answers the standard bucket-B refusal (a 403 tool error), not an internal WorldBug."""
+        with pytest.raises(StripeToolError, match="Stripe API error:") as exc_info:
+            instance.call(
+                "stripe_api_write",
+                stripe_api_operation_id="PostInvoicesCreatePreview",
+                parameters={"customer": "cus_123"},
+                stripe_context=ACCOUNT_ID,
+                livemode=True,
+            )
+        assert exc_info.value.details["status"] == 403
+        assert "stripe_api_details" in exc_info.value.message
+
 
 # --- stripe_analytics: always a Sigma B1 refusal ---
 

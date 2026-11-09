@@ -1,10 +1,12 @@
 """The dispatcher end to end: the return shape, the raise/return distinction,
 and the unwired-route honesty."""
 
+from typing import Any
+
 import pytest
 import seahaven
 
-from conftest import BLANK_NOW, api_read, api_write
+from conftest import BLANK_NOW, api_read, api_write, dispatch_tool
 from seahaven_stripe_world.errors import StripeToolError, UnknownOperation
 from seahaven_stripe_world.startup import ACCOUNT_ID
 
@@ -37,13 +39,28 @@ def test_a_stripe_error_raises_a_tool_error(instance: seahaven.Instance) -> None
         api_read(instance, "/v1/customers/cus_missing")
 
 
-def test_an_unwired_route_is_a_world_bug(instance: seahaven.Instance) -> None:
+def test_an_unwired_route_is_a_world_bug(probe: Any) -> None:
     """Mid-build honesty: a routed-but-unimplemented operation is this world's
-    incompleteness, not a Stripe answer. The error handler re-raises a
-    `WorldBug` unchanged — loudly, for the author — rather than dressing it as
-    a product error an agent could be blamed for."""
-    with pytest.raises(seahaven.WorldBug, match="not wired"):
+    incompleteness, not a Stripe answer. The dispatcher raises a `WorldBug`
+    unchanged — loudly, for the author — rather than dressing it as a product
+    error an agent could be blamed for. Driven through the dispatcher probe,
+    which skips the MCP catalogue gate."""
+    world = probe(dispatch_tool())
+    with (
+        world.instance(None, now=BLANK_NOW) as instance,
+        pytest.raises(seahaven.WorldBug, match="not wired"),
+    ):
+        instance.call("call_stripe", method="POST", path="/v1/invoices/create_preview")
+
+
+def test_an_unwired_catalogued_route_is_refused_on_the_mcp_face(
+    instance: seahaven.Instance,
+) -> None:
+    """On the MCP tools the catalogue gate answers first: invoice preview is
+    catalogued but unwired, so it gets the bucket-B refusal, not the WorldBug."""
+    with pytest.raises(StripeToolError) as exc_info:
         api_write(instance, "POST", "/v1/invoices/create_preview", {})
+    assert exc_info.value.status == 403
 
 
 def test_a_bad_expand_path_outranks_a_missing_resource(instance: seahaven.Instance) -> None:

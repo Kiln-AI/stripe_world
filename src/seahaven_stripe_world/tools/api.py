@@ -142,7 +142,10 @@ def _gate(op_id: str) -> None:
         from seahaven_stripe_world.dispatch.router import ROUTER
 
         route = ROUTER.resolve_op_id(op_id)
-        if route is None:
+        # An unwired placeholder route (`params is None`, a declared scope cut such as
+        # PostInvoicesCreatePreview) is no handler: refuse it like any catalogued-but-unrouted
+        # op, rather than letting `params.bind` raise WorldBug.
+        if route is None or route.params is None:
             # Catalogued but no route: determine the path from the full spec
             # for product lookup, then raise B refusal
             _raise_bucket_b(op_id)
