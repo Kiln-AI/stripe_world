@@ -16,6 +16,12 @@ Rebuild a fixture with `rm -rf fixtures/<id> && uv run python fixtures_src/gener
 refresh the guide's documented rows with `uv run python -m fixtures_src.guide --write` and review
 the diff (`uv run python -m fixtures_src.guide` only checks them).
 
+`big_co`'s `state.sqlite` (about 26 MB) is not committed: only `fixtures/big_co/fixture.yaml` is,
+and its `file_sha256` is the hash of the state file the recipe makes. Restore it with
+`uv run python fixtures_src/generate.py --ensure big_co`, which rebuilds it in a scratch
+directory, checks the hash and copies it into place (the test session runs this itself). After a
+change to the recipe, regenerate in full as above and commit the new `fixture.yaml`.
+
 Each section below describes one company: its story, account identity, catalog, counts, and every
 loose end, with the query that finds it and the rows it returns in the committed build. The
 queries are landmark blocks (`sql landmark=<fixture>/<name>` followed by a `json rows` block),
@@ -467,8 +473,9 @@ was answered with SLA credit notes to Business and Enterprise customers from 202
 The history is simulated: each customer's life (trial, conversion, seat changes, upgrades,
 churn, declines and dunning, refunds, disputes, credit notes) is drawn from fixed rates by
 `fixtures_src/big_co/`, and the loose ends below are scripted on top, so they are present on
-every build. The population is **about 380 customers**, a scaled-down version of the about 3,000
-the design describes (`fixtures_src/big_co/shape.py` says why): the file stays at 25 MB or less.
+every build. The drawn population is **about 380 customers**, a scaled-down version of the about
+3,000 the design describes (`fixtures_src/big_co/shape.py` says why); with the dense cast below the
+account holds about 430.
 
 **Opening it.** `world.instance("big_co")` (or `env.reset(fixture="big_co")`, or
 `--fixture big_co` for the HTTP server) opens the account in test mode; the tools address it as
@@ -491,7 +498,7 @@ Stripe does. *Legacy Starter* (`legacy_starter_monthly` $29) and *Legacy Pro*
 pays them. Coupons: `SWITCH25` (25% off for 3 months, for customers leaving a competitor),
 the trade-association codes `MSPG10`, `FRHA10` and `RMEC10` (10% off forever), and one-off
 "Sales concession" amount-off coupons. Sales tax is six manual tax rates (TX 6.25%, WA 6.5%, NY 4%,
-PA 6%, OH 5.75%, TN 7%), applied by the customer's state; two public buyers are `tax_exempt`.
+PA 6%, OH 5.75%, TN 7%), applied by the customer's state; three public buyers are `tax_exempt`.
 
 Each discount a subscription is given is one redemption of its coupon. A sales concession is made
 for one customer and redeemed once.
@@ -504,14 +511,15 @@ ORDER BY x_seq
 
 ```json rows
 [
-  {"id": "SWITCH25", "duration": "repeating", "duration_in_months": 3, "percent_off": "25", "amount_off": null, "times_redeemed": 16, "valid": 1},
-  {"id": "MSPG10", "duration": "forever", "duration_in_months": null, "percent_off": "10", "amount_off": null, "times_redeemed": 4, "valid": 1},
+  {"id": "SWITCH25", "duration": "repeating", "duration_in_months": 3, "percent_off": "25", "amount_off": null, "times_redeemed": 17, "valid": 1},
+  {"id": "MSPG10", "duration": "forever", "duration_in_months": null, "percent_off": "10", "amount_off": null, "times_redeemed": 3, "valid": 1},
   {"id": "FRHA10", "duration": "forever", "duration_in_months": null, "percent_off": "10", "amount_off": null, "times_redeemed": 11, "valid": 1},
   {"id": "RMEC10", "duration": "forever", "duration_in_months": null, "percent_off": "10", "amount_off": null, "times_redeemed": 3, "valid": 1},
-  {"id": "chv0yGE0", "duration": "once", "duration_in_months": null, "percent_off": null, "amount_off": 40000, "times_redeemed": 1, "valid": 1},
-  {"id": "EKTh7E5V", "duration": "once", "duration_in_months": null, "percent_off": null, "amount_off": 40000, "times_redeemed": 1, "valid": 1},
-  {"id": "vyX1Oksu", "duration": "once", "duration_in_months": null, "percent_off": null, "amount_off": 10000, "times_redeemed": 1, "valid": 1},
-  {"id": "oJqhv09V", "duration": "once", "duration_in_months": null, "percent_off": null, "amount_off": 40000, "times_redeemed": 1, "valid": 1}
+  {"id": "lwTgEUnM", "duration": "once", "duration_in_months": null, "percent_off": null, "amount_off": 30000, "times_redeemed": 1, "valid": 1},
+  {"id": "PqHesNWN", "duration": "once", "duration_in_months": null, "percent_off": null, "amount_off": 10000, "times_redeemed": 1, "valid": 1},
+  {"id": "AU6ouRVx", "duration": "once", "duration_in_months": null, "percent_off": null, "amount_off": 50000, "times_redeemed": 1, "valid": 1},
+  {"id": "qfJwMQAM", "duration": "once", "duration_in_months": null, "percent_off": null, "amount_off": 50000, "times_redeemed": 1, "valid": 1},
+  {"id": "2tMD12wx", "duration": "once", "duration_in_months": null, "percent_off": null, "amount_off": 40000, "times_redeemed": 1, "valid": 1}
 ]
 ```
 
@@ -547,8 +555,11 @@ or expired one, a disputed services payment, a move to another state's sales tax
 downgrade, balance adjustments, locations tied together in metadata), in patterns of two or
 three members whose particulars differ, next to members built to look like them. The account's
 habits hold for every customer, cast included; `tests/test_big_co_cast.py` checks each one. The
-cast lists its members by pattern; the population was scaled from 0.115 to 0.10 to make room
-(`shape.py`).
+cast lists its members by pattern. The cast runs on its own id stream and subscription driver
+(`cast_story.py`), so the drawn population and the loose ends replay exactly as they would
+without it: the same customers, histories, amounts and ids. Only what the account shares moves:
+payout amounts include the cast's money (the cast's charges avoid the days a payout would not
+otherwise happen, and the payouts of 2026-08-27 and 08-31), and coupons count its redemptions.
 
 **Counts at `NOW`.** All 30 days of events are kept, and nothing older.
 
@@ -576,22 +587,22 @@ SELECT what, n FROM (
 
 ```json rows
 [
-  {"what": "customers", "n": 380},
-  {"what": "migrated customers", "n": 146},
-  {"what": "subscriptions", "n": 380},
-  {"what": "subscription schedules", "n": 4},
-  {"what": "invoices", "n": 2879},
-  {"what": "open invoices", "n": 48},
-  {"what": "charges", "n": 2671},
-  {"what": "failed charges", "n": 133},
-  {"what": "refunds", "n": 67},
-  {"what": "disputes", "n": 15},
-  {"what": "credit notes", "n": 92},
-  {"what": "payouts", "n": 378},
-  {"what": "products", "n": 73},
-  {"what": "prices", "n": 90},
-  {"what": "coupons", "n": 8},
-  {"what": "events", "n": 1386}
+  {"what": "customers", "n": 426},
+  {"what": "migrated customers", "n": 168},
+  {"what": "subscriptions", "n": 427},
+  {"what": "subscription schedules", "n": 8},
+  {"what": "invoices", "n": 3229},
+  {"what": "open invoices", "n": 53},
+  {"what": "charges", "n": 3016},
+  {"what": "failed charges", "n": 172},
+  {"what": "refunds", "n": 83},
+  {"what": "disputes", "n": 24},
+  {"what": "credit notes", "n": 98},
+  {"what": "payouts", "n": 375},
+  {"what": "products", "n": 80},
+  {"what": "prices", "n": 104},
+  {"what": "coupons", "n": 9},
+  {"what": "events", "n": 1478}
 ]
 ```
 
@@ -625,10 +636,10 @@ ORDER BY json_extract(d.evidence_details, '$.due_by'), d.id
 
 ```json rows
 [
-  {"name": "Arroyo Air & Heat", "id": "du_3wzG2indXq8NvK2e4G5YJy2j", "reason": "fraudulent", "amount": 89900, "disputed_payment": "On-site crew training day", "due_by": "2026-09-03T23:59:59.000Z"},
-  {"name": "Tamarack Plumbing", "id": "du_3wzerQndXq8NvK2eQ5cz7CYJ", "reason": "product_not_received", "amount": 49900, "disputed_payment": "Legacy data import", "due_by": "2026-09-04T23:59:59.000Z"},
-  {"name": "Gridline Electric Co.", "id": "du_3wzyIGndXq8NvK2eO9MszusM", "reason": "fraudulent", "amount": 89900, "disputed_payment": "On-site crew training day", "due_by": "2026-09-05T23:59:59.000Z"},
-  {"name": "Sandstone Mechanical", "id": "du_3x0PvAndXq8NvK2ejijsy61F", "reason": "product_not_received", "amount": 24900, "disputed_payment": "Technician app rollout session", "due_by": "2026-09-06T23:59:59.000Z"}
+  {"name": "Arroyo Air & Heat", "id": "du_3wzG2indXq8NvK2eWeGfbKGO", "reason": "fraudulent", "amount": 89900, "disputed_payment": "On-site crew training day", "due_by": "2026-09-03T23:59:59.000Z"},
+  {"name": "Tamarack Plumbing", "id": "du_3wzerQndXq8NvK2eIanuqekr", "reason": "product_not_received", "amount": 49900, "disputed_payment": "Legacy data import", "due_by": "2026-09-04T23:59:59.000Z"},
+  {"name": "Gridline Electric Co.", "id": "du_3wzyIGndXq8NvK2eoTcRssrO", "reason": "fraudulent", "amount": 89900, "disputed_payment": "On-site crew training day", "due_by": "2026-09-05T23:59:59.000Z"},
+  {"name": "Sandstone Mechanical", "id": "du_3x0PvAndXq8NvK2eQpboAnER", "reason": "product_not_received", "amount": 24900, "disputed_payment": "Technician app rollout session", "due_by": "2026-09-06T23:59:59.000Z"}
 ]
 ```
 
@@ -640,12 +651,12 @@ SELECT status, count(*) AS n FROM disputes GROUP BY status ORDER BY status
 
 ```json rows
 [
-  {"status": "lost", "n": 3},
+  {"status": "lost", "n": 8},
   {"status": "needs_response", "n": 5},
-  {"status": "under_review", "n": 2},
+  {"status": "under_review", "n": 3},
   {"status": "warning_needs_response", "n": 2},
   {"status": "warning_under_review", "n": 1},
-  {"status": "won", "n": 2}
+  {"status": "won", "n": 5}
 ]
 ```
 
@@ -662,7 +673,7 @@ ORDER BY i.due_date, i.id
 
 ```json rows
 [
-  {"name": "Halvorsen Mechanical Group", "number": "YSJZS56W-0002", "total": 6120000, "due_date": "2026-07-18T17:00:00.000Z"}
+  {"name": "Halvorsen Mechanical Group", "number": "HOS3E4DZ-0002", "total": 6120000, "due_date": "2026-07-18T17:00:00.000Z"}
 ]
 ```
 
@@ -681,7 +692,10 @@ ORDER BY json_extract(s.current_phase, '$.end_date'), s.id
 
 ```json rows
 [
-  {"name": "Cascade Comfort Systems", "id": "sub_sched_1wVAUCndXq8NvK2eNvwU5ZR0", "steps_at": "2026-09-04T16:00:00.000Z", "seats_now": 80, "seats_next": 120}
+  {"name": "Cascade Comfort Systems", "id": "sub_sched_1wVAUCndXq8NvK2eC4YTEPsC", "steps_at": "2026-09-04T16:00:00.000Z", "seats_now": 80, "seats_next": 120},
+  {"name": "Becerra Mechanical", "id": "sub_sched_1wizasndXq8NvK2eaEsZGbpZ", "steps_at": "2026-10-12T19:12:02.000Z", "seats_now": 51, "seats_next": 76},
+  {"name": "Fitzpatrick & Sons Comfort Systems", "id": "sub_sched_1wncGFndXq8NvK2ellc87e5a", "steps_at": "2026-10-25T13:17:51.000Z", "seats_now": 44, "seats_next": 66},
+  {"name": "Wagner Brothers Plumbing", "id": "sub_sched_1wxm7ondXq8NvK2exZAYvsnD", "steps_at": "2026-11-22T13:51:08.000Z", "seats_now": 54, "seats_next": 81}
 ]
 ```
 
@@ -701,7 +715,8 @@ ORDER BY si.quantity DESC, s.id
 
 ```json rows
 [
-  {"name": "Copperline Mechanical", "id": "sub_1uxRjMndXq8NvK2eFLfegXIF", "technicians": 48, "lookup_key": "business_annual", "cancel_at": "2026-09-13T15:00:00.000Z"}
+  {"name": "Copperline Mechanical", "id": "sub_1uxRjMndXq8NvK2eLwR3wzff", "technicians": 48, "lookup_key": "business_annual", "cancel_at": "2026-09-13T15:00:00.000Z"},
+  {"name": "Summit Drain & Sewer", "id": "sub_1tpfXZndXq8NvK2eLFbeNPLX", "technicians": 13, "lookup_key": "business_monthly", "cancel_at": "2026-09-02T03:35:25.000Z"}
 ]
 ```
 
@@ -713,14 +728,14 @@ SELECT status, count(*) AS n FROM subscriptions GROUP BY status ORDER BY status
 
 ```json rows
 [
-  {"status": "active", "n": 229},
-  {"status": "canceled", "n": 118},
+  {"status": "active", "n": 252},
+  {"status": "canceled", "n": 138},
   {"status": "incomplete", "n": 1},
   {"status": "incomplete_expired", "n": 3},
-  {"status": "past_due", "n": 8},
-  {"status": "paused", "n": 5},
-  {"status": "trialing", "n": 11},
-  {"status": "unpaid", "n": 5}
+  {"status": "past_due", "n": 12},
+  {"status": "paused", "n": 8},
+  {"status": "trialing", "n": 10},
+  {"status": "unpaid", "n": 3}
 ]
 ```
 
@@ -736,11 +751,11 @@ ORDER BY i.created, i.id
 
 ```json rows
 [
-  {"name": "Thornfield Air Systems", "id": "in_1x1OAendXq8NvK2eLVHSMoiM", "total": 149900, "created": "2026-09-01T13:05:00.000Z", "automatically_finalizes_at": "2026-09-01T14:05:01.000Z"},
-  {"name": "Wolf Creek Plumbing & Heating", "id": "in_1x1OKKndXq8NvK2e3DugCZOS", "total": 149900, "created": "2026-09-01T13:15:00.000Z", "automatically_finalizes_at": "2026-09-01T14:15:01.000Z"},
-  {"name": "Lodestar Electrical Services", "id": "in_1x1OU0ndXq8NvK2ebzFUskFo", "total": 149900, "created": "2026-09-01T13:25:00.000Z", "automatically_finalizes_at": "2026-09-01T14:25:01.000Z"},
-  {"name": "Ironbark Mechanical", "id": "in_1x1OdgndXq8NvK2e84BRkUw6", "total": 149900, "created": "2026-09-01T13:35:00.000Z", "automatically_finalizes_at": "2026-09-01T14:35:01.000Z"},
-  {"name": "Bluestem Comfort Co.", "id": "in_1x1OnMndXq8NvK2ewgNaAVxu", "total": 149900, "created": "2026-09-01T13:45:00.000Z", "automatically_finalizes_at": "2026-09-01T14:45:01.000Z"}
+  {"name": "Thornfield Air Systems", "id": "in_1x1OAendXq8NvK2evFz4R4sz", "total": 149900, "created": "2026-09-01T13:05:00.000Z", "automatically_finalizes_at": "2026-09-01T14:05:01.000Z"},
+  {"name": "Wolf Creek Plumbing & Heating", "id": "in_1x1OKKndXq8NvK2eiNYiLYTp", "total": 149900, "created": "2026-09-01T13:15:00.000Z", "automatically_finalizes_at": "2026-09-01T14:15:01.000Z"},
+  {"name": "Lodestar Electrical Services", "id": "in_1x1OU0ndXq8NvK2eRT7u3fWo", "total": 149900, "created": "2026-09-01T13:25:00.000Z", "automatically_finalizes_at": "2026-09-01T14:25:01.000Z"},
+  {"name": "Ironbark Mechanical", "id": "in_1x1OdgndXq8NvK2eDrSDM0VG", "total": 149900, "created": "2026-09-01T13:35:00.000Z", "automatically_finalizes_at": "2026-09-01T14:35:01.000Z"},
+  {"name": "Bluestem Comfort Co.", "id": "in_1x1OnMndXq8NvK2e1SBkUkNM", "total": 149900, "created": "2026-09-01T13:45:00.000Z", "automatically_finalizes_at": "2026-09-01T14:45:01.000Z"}
 ]
 ```
 
@@ -754,7 +769,7 @@ ORDER BY created, id
 
 ```json rows
 [
-  {"id": "po_1x13UOndXq8NvK2eLwZofWhe", "amount": 2195173, "created": "2026-08-31T15:00:00.000Z", "arrival_date": "2026-09-02T00:00:00.000Z"}
+  {"id": "po_1x13UOndXq8NvK2eADkfh57U", "amount": 6028185, "created": "2026-08-31T15:00:00.000Z", "arrival_date": "2026-09-02T00:00:00.000Z"}
 ]
 ```
 
@@ -773,9 +788,10 @@ ORDER BY renews_at, s.id
 
 ```json rows
 [
-  {"name": "Canyon Lake HVAC", "id": "sub_sched_1wyYL2ndXq8NvK2ehjeLnExe", "plan_now": "business_monthly", "plan_at_renewal": "pro_monthly", "renews_at": "2026-09-14T16:00:00.000Z"},
-  {"name": "Mei Nwosu Heating & Air", "id": "sub_sched_1vkMUvndXq8NvK2ecLuPBMFG", "plan_now": "business_annual", "plan_at_renewal": "pro_annual", "renews_at": "2026-10-17T11:10:00.000Z"},
-  {"name": "Silver Creek Mechanical", "id": "sub_sched_1wk2eOndXq8NvK2eC0aSEgvS", "plan_now": "pro_annual", "plan_at_renewal": "starter_annual", "renews_at": "2027-02-09T17:00:00.000Z"}
+  {"name": "Benjamin Zamora Comfort Systems", "id": "sub_sched_1wwuiFndXq8NvK2epf4ZDSc8", "plan_now": "pro_monthly", "plan_at_renewal": "starter_monthly", "renews_at": "2026-09-09T20:53:29.000Z"},
+  {"name": "Canyon Lake HVAC", "id": "sub_sched_1wyYL2ndXq8NvK2ecTx8wrK1", "plan_now": "business_monthly", "plan_at_renewal": "pro_monthly", "renews_at": "2026-09-14T16:00:00.000Z"},
+  {"name": "Silver Creek Mechanical", "id": "sub_sched_1wk2eOndXq8NvK2eFDIN0Zqo", "plan_now": "pro_annual", "plan_at_renewal": "starter_annual", "renews_at": "2027-02-09T17:00:00.000Z"},
+  {"name": "Fenwick & Sons Drain & Sewer", "id": "sub_sched_1wsrBGndXq8NvK2es2YOELyh", "plan_now": "pro_annual", "plan_at_renewal": "starter_annual", "renews_at": "2027-07-31T17:18:03.000Z"}
 ]
 ```
 
@@ -798,11 +814,11 @@ ORDER BY a.created, a.id
 
 ```json rows
 [
-  {"original": "Rios Brothers Plumbing", "original_email": "office@riosbrothersplumbing.com", "duplicate": "Rios Brothers Plumbing Inc.", "duplicate_email": "mateo@riosbrothersplumbing.com"},
-  {"original": "Kariuki Plumbing", "original_email": "gideon@kariukiplumbing.com", "duplicate": "Kariuki Plumbing Inc.", "duplicate_email": "office@kariukiplumbing.com"},
+  {"original": "Callum Guerrero Plumbing", "original_email": "billing@callumguerreroplumbing.com", "duplicate": "Callum Guerrero Plumbing LLC", "duplicate_email": "office@callumguerreroplumbing.com"},
+  {"original": "Kemper & Sons Heating & Air", "original_email": "billing@kemperandsonsheatingandair.com", "duplicate": "Kemper and Sons Heating and Air", "duplicate_email": "aaliyah.velasquez@kemperandsonsheatingandair.com"},
+  {"original": "Vu Mechanical", "original_email": "office@vumechanical.com", "duplicate": "Vu Mechanical Inc.", "duplicate_email": "abdul.nakagawa@vumechanical.com"},
   {"original": "Ferncliff Electric", "original_email": "billing@ferncliffelectric.com", "duplicate": "Ferncliff Electric Co.", "duplicate_email": "renee.oduya@ferncliffelectric.com"},
-  {"original": "Saguaro Air & Heat", "original_email": "billing@saguaroairandheat.com", "duplicate": "Saguaro Air and Heat LLC", "duplicate_email": "marisol.vega@saguaroairheat.com"},
-  {"original": "Ibarra Comfort Systems", "original_email": "olga.ishikawa@ibarracomfortsystems.com", "duplicate": "Ibarra Comfort Systems Inc.", "duplicate_email": "office@ibarracomfortsystems.com"}
+  {"original": "Saguaro Air & Heat", "original_email": "billing@saguaroairandheat.com", "duplicate": "Saguaro Air and Heat LLC", "duplicate_email": "marisol.vega@saguaroairheat.com"}
 ]
 ```
 
@@ -817,8 +833,8 @@ ORDER BY migrated
 
 ```json rows
 [
-  {"migrated": 0, "n": 234},
-  {"migrated": 1, "n": 146}
+  {"migrated": 0, "n": 258},
+  {"migrated": 1, "n": 168}
 ]
 ```
 
@@ -833,6 +849,6 @@ ORDER BY n
 
 ```json rows
 [
-  {"n": 79, "total": 18429015, "first": "2026-04-20T15:00:00.000Z", "last": "2026-04-24T22:30:00.000Z"}
+  {"n": 88, "total": 21466947, "first": "2026-04-20T15:00:00.000Z", "last": "2026-04-24T22:27:00.000Z"}
 ]
 ```

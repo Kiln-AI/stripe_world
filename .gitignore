@@ -21,3 +21,7 @@ work/
 # Cassette replay scratch output: full bodies a failing replay writes for
 # reading beside the failure message. Never committed.
 tests/conformance/.replay-out/
+
+# big_co state is rebuilt, not committed (stripe-bench D-017): fixtures/big_co/fixture.yaml
+# records its sha256; `uv run python fixtures_src/generate.py --ensure big_co` restores it.
+/fixtures/big_co/state.sqlite

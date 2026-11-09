@@ -76,8 +76,11 @@ the code carries a comment linking to its entry there.
   replays only; re-recording needs a test-mode key and `api.stripe.com` egress.
 - **Fixtures.** Three ship, all frozen at `2026-09-01T14:00:00.000Z`: `empty` (the schema and the
   sandbox account, live mode), `small_co` (Wrenfield Labs, a hand-written 45-customer test-mode
-  account) and `big_co` (Ostrander Systems, a simulated test-mode account of about 380 business
-  customers, 25 MB or less). The company fixtures are replayed through the world's own code by
+  account) and `big_co` (Ostrander Systems, a simulated test-mode account of about 430 business
+  customers: a drawn population, scripted loose ends and a hand-written dense cast). `big_co`'s
+  `state.sqlite` is not committed, only its `fixture.yaml` (whose `file_sha256` is the content
+  hash): `uv run python fixtures_src/generate.py --ensure big_co` rebuilds it and checks the hash,
+  and the test session does that itself. The company fixtures are replayed through the world's own code by
   `fixtures_src/` and described, with checked queries, in `docs/fixtures.md`. The eval suite is
   deferred.
 - **This repo is the world checkout**: `pyproject.toml` and `src/seahaven_stripe_world/` at the root, beside

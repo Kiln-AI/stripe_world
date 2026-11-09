@@ -1,12 +1,12 @@
 """The committed `big_co` fixture: Ostrander Systems (components/big_co.md §9).
 
-The population is the user's scaled choice (`fixtures_src/big_co/shape.py`): about 380 customers,
-the frozen file at 25 MB or less. Every scripted loose end of big_co.md §5 is asserted by company
-name, as the tools and the database show it.
+The drawn population is the user's scaled choice (`fixtures_src/big_co/shape.py`), about 380
+customers, plus the 47-member dense cast (`test_big_co_cast.py`): about 430 in all. The state file
+is not committed (D-017); the session rebuilds it against its recorded hash. Every scripted loose
+end of big_co.md §5 is asserted by company name, as the tools and the database show it.
 """
 
 import random
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -23,7 +23,6 @@ from seahaven_stripe_world.errors import StripeToolError
 
 pytestmark = pytest.mark.seahaven(fixture="big_co")
 
-STATE = Path(__file__).resolve().parent.parent / "fixtures" / "big_co" / "state.sqlite"
 TEST_MODE: dict[str, Any] = {"stripe_context": OSTRANDER.id, "livemode": False}
 
 
@@ -59,10 +58,6 @@ def _disputes_of(inst: seahaven.Instance, company: str) -> list[dict[str, Any]]:
 
 def _end_of_day_unix(day: str) -> int:
     return _time.to_unix(f"{day}T23:59:59.000Z")
-
-
-def test_file_size() -> None:
-    assert STATE.stat().st_size <= 25_000_000
 
 
 def test_expectations(instance: seahaven.Instance) -> None:

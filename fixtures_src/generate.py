@@ -25,8 +25,14 @@ The company builders replay history through the world's own code
 random outside `ctx.ids`.
 """
 
+import copy
+import hashlib
 import importlib
+import re
+import shutil
+import tempfile
 from collections.abc import Callable
+from pathlib import Path
 
 import seahaven
 
@@ -35,9 +41,11 @@ __all__ = [
     "DESCRIPTIONS",
     "NOW",
     "STARTUP",
+    "UNCOMMITTED_STATE",
     "big_co",
     "build",
     "empty",
+    "ensure",
     "main",
     "small_co",
 ]
@@ -96,7 +104,7 @@ DESCRIPTIONS = {
     ),
     "big_co": (
         "Ostrander Systems, a Denver company selling field-service software to HVAC, plumbing "
-        "and electrical contractors, as a test-mode Stripe account: about 380 business customers "
+        "and electrical contractors, as a test-mode Stripe account: about 430 business customers "
         "over 18 months, from a migration off a legacy billing system through sales-led growth, "
         "with per-technician seat plans, annual contracts invoiced on terms, sales tax, "
         "renewals, upgrades, churn, dunning, refunds, disputes, credit notes and daily payouts, "
@@ -142,6 +150,50 @@ def _package_world() -> seahaven.World:
     return world
 
 
+# Fixtures whose `state.sqlite` is not committed (stripe-bench decision D-017): only the small
+# `fixture.yaml` sidecar is, and its `file_sha256` is the content hash a rebuild must reproduce.
+# `ensure` rebuilds a missing state file and checks it against that hash.
+UNCOMMITTED_STATE = ("big_co",)
+
+
+def recorded_sha256(fixture_dir: Path) -> str:
+    """The `file_sha256` a fixture's committed `fixture.yaml` records."""
+    text = (fixture_dir / "fixture.yaml").read_text(encoding="utf-8")
+    match = re.search(r"^file_sha256: ([0-9a-f]{64})$", text, re.MULTILINE)
+    if match is None:
+        raise ValueError(f"no file_sha256 in {fixture_dir / 'fixture.yaml'}")
+    return match.group(1)
+
+
+def ensure(fixture_id: str, *, world: seahaven.World | None = None) -> Path:
+    """Make sure `fixtures/<id>/state.sqlite` exists, rebuilding it when it does not.
+
+    The rebuild runs into a scratch directory; its state file must hash to the
+    committed sidecar's `file_sha256`, or nothing is written and this raises. The
+    sidecar itself is never rewritten, so an ensure leaves git clean.
+    """
+    into = world if world is not None else _package_world()
+    fixture_dir = into.fixtures_dir / fixture_id
+    state = fixture_dir / "state.sqlite"
+    if state.exists():
+        return state
+    want = recorded_sha256(fixture_dir)
+    with tempfile.TemporaryDirectory() as scratch:
+        elsewhere = copy.copy(into)
+        elsewhere.fixtures_dir = Path(scratch)
+        frozen = build(fixture_id, world=elsewhere)
+        got = hashlib.sha256(frozen.state_path.read_bytes()).hexdigest()
+        if got != want:
+            raise RuntimeError(
+                f"{fixture_id}: the rebuild hashes to {got}, but fixture.yaml records {want}."
+                " Regenerate it in full (rm -rf fixtures/<id> && generate.py <id>) and commit"
+                " the new fixture.yaml."
+            )
+        shutil.copyfile(frozen.state_path, state)
+        state.chmod(0o444)
+    return state
+
+
 def main(argv: list[str], *, world: seahaven.World | None = None) -> int:
     """`python fixtures_src/generate.py [fixture-id ...]`: re-run the recipe.
 
@@ -152,7 +204,14 @@ def main(argv: list[str], *, world: seahaven.World | None = None) -> int:
     Rebuilding over committed bytes is delete-then-regenerate: `freeze` and
     `fork` both refuse to overwrite an existing directory, so remove the
     fixture's directory under `fixtures/` first.
+
+    `--ensure <id> ...` instead restores a fixture whose state file is not
+    committed (`UNCOMMITTED_STATE`), checked against its committed hash.
     """
+    if argv[:1] == ["--ensure"]:
+        for fixture_id in argv[1:] or list(UNCOMMITTED_STATE):
+            print(f"{fixture_id} -> {ensure(fixture_id, world=world)}")
+        return 0
     wanted = argv or list(BUILDERS)
     for fixture_id in wanted:
         if fixture_id not in BUILDERS:
@@ -166,7 +225,6 @@ def main(argv: list[str], *, world: seahaven.World | None = None) -> int:
 
 if __name__ == "__main__":
     import sys
-    from pathlib import Path
 
     # Run as a script, this file's directory is on the path rather than the
     # repo root the company builders import `fixtures_src` from.

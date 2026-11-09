@@ -351,10 +351,10 @@ CAST: tuple[Member, ...] = (
     ),
     Member(
         "ferncliff", "P02", "Ferncliff Electric", "billing@ferncliffelectric.com",
-        "+18655550137", t("2025-12-18T15:10"), ("1209 Harrow St", "Knoxville", "TN", "37902"),
+        "+18655550137", t("2025-12-17T15:10"), ("1209 Harrow St", "Knoxville", "TN", "37902"),
         (
-            Card(t("2025-12-18T15:10"), VISA, (5, 2027)),
-            Subscribe(t("2025-12-18T15:10"), "pro", 5),
+            Card(t("2025-12-17T15:10"), VISA, (5, 2027)),
+            Subscribe(t("2025-12-17T15:10"), "pro", 5),
             Card(t("2026-08-14T18:20"), cards.DECLINING, (6, 2029)),
         ),
     ),
@@ -425,8 +425,8 @@ CAST: tuple[Member, ...] = (
         (
             Card(t("2025-10-02T16:45"), VISA, (10, 2028)),
             Subscribe(t("2025-10-02T16:45"), "business", 20, "year", coupon="FRHA10"),
-            Service(t("2026-08-27T18:00"), REPORT, cards.DISPUTE_INQUIRY),
             CancelAtPeriodEnd(t("2026-08-29T16:00"), "missing_features"),
+            Service(t("2026-08-31T16:30"), REPORT, cards.DISPUTE_INQUIRY),
         ),
         description="Asked about multi-location pricing on the last QBR.",
         metadata=_crm(5),
@@ -494,10 +494,10 @@ CAST: tuple[Member, ...] = (
     # P07 Money already returned: partial refunds and credit notes on one account.
     Member(
         "cobblestone", "P07", "Cobblestone Mechanical", "billing@cobblestonemech.com",
-        "+16105550151", t("2026-01-06T16:00"), ("1288 Old Mill Rd", "Allentown", "PA", "18101"),
+        "+16105550151", t("2026-01-09T16:00"), ("1288 Old Mill Rd", "Allentown", "PA", "18101"),
         (
-            Card(t("2026-01-06T16:00"), VISA, (11, 2028)),
-            Subscribe(t("2026-01-06T16:00"), "business", 18),
+            Card(t("2026-01-09T16:00"), VISA, (11, 2028)),
+            Subscribe(t("2026-01-09T16:00"), "business", 18),
             Refund(t("2026-07-09T15:40"), "invoice", 30000),
             CreditNote(t("2026-08-11T16:30"), 17820),
         ),
@@ -515,10 +515,10 @@ CAST: tuple[Member, ...] = (
     ),
     Member(
         "quarry_hill", "P07", "Quarry Hill Electric", "office@quarryhillelectric.com",
-        "+13035550153", t("2026-02-26T15:30"), ("97 Saddle Ridge Rd", "Longmont", "CO", "80501"),
+        "+13035550153", t("2026-02-23T15:30"), ("97 Saddle Ridge Rd", "Longmont", "CO", "80501"),
         (
-            Card(t("2026-02-26T15:30"), AMEX, (2, 2029)),
-            Subscribe(t("2026-02-26T15:30"), "pro", 10),
+            Card(t("2026-02-23T15:30"), AMEX, (2, 2029)),
+            Subscribe(t("2026-02-23T15:30"), "pro", 10),
             Refund(t("2026-06-29T16:10"), "invoice"),
             CreditNote(t("2026-07-30T17:00"), 3450),
         ),
@@ -570,10 +570,10 @@ CAST: tuple[Member, ...] = (
     ),
     Member(
         "rimrock_mech", "P09", "Rimrock Mechanical", "office@rimrockmechanical.com",
-        "+18065550159", t("2026-08-12T15:30"), ("611 Fenmore Dr", "Amarillo", "TX", "79101"),
+        "+18065550159", t("2026-08-10T15:30"), ("611 Fenmore Dr", "Amarillo", "TX", "79101"),
         (
-            Card(t("2026-08-12T15:30"), VISA_DEBIT, (2, 2030)),
-            Subscribe(t("2026-08-12T15:30"), "pro", 4, trial_days=14),
+            Card(t("2026-08-10T15:30"), VISA_DEBIT, (2, 2030)),
+            Subscribe(t("2026-08-10T15:30"), "pro", 4, trial_days=14),
         ),
     ),
     # P10 Enterprise contracts on terms: paid by check, renewed and open, credit applied.

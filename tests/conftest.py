@@ -32,6 +32,23 @@ FIXTURE_NOW = "2026-09-01T14:00:00.000Z"
 # `test_fixtures.py` asserts the two literals cannot drift apart.
 BLANK_NOW = "2026-09-01T14:00:00.000Z"
 
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """`big_co`'s state file is not committed (`fixtures_src/generate.py`, `UNCOMMITTED_STATE`):
+    rebuild it once, checked against the committed hash, before any test opens it."""
+    import importlib.util
+    import sys
+
+    path = Path(__file__).resolve().parent.parent / "fixtures_src" / "generate.py"
+    spec = importlib.util.spec_from_file_location("_generate_for_session", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    for fixture_id in module.UNCOMMITTED_STATE:
+        module.ensure(fixture_id)
+
+
 # The default context parameters for test calls.
 # All tests run against the default account in live mode.
 _DEFAULT_LIVEMODE = True

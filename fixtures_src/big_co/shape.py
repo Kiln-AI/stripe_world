@@ -7,13 +7,8 @@ about 500 customers with the full 18-month story and a frozen file of 25 MB or l
 coming down further if 500 does not fit. `SCALE` is the factor that fits: every count-based knob
 is the spec's count times `SCALE` (rounded up, so no feature drops to zero), and every rate is the
 spec's. The file's size follows the number of billing cycles the draw happens to produce, so it
-moves by several percent from one draw to the next: at 0.115 the build held 379 customers,
+moves by several percent from one draw to the next: at 0.115 the build holds 379 customers,
 scripted loose ends included, in 23.7 MB, while draws at 0.12 and 0.125 came to 25.9 and 25.1 MB.
-
-**0.10 since the dense cast.** The hand-written cast (`cast.py`, 47 customers with tangled
-histories) costs about 2.2 MB, which 0.115 left no room for. At 0.10 the drawn population is
-about 303 customers (21.6 MB alone), so with the 26 loose ends and the cast the account still
-holds about 380 customers, in 23.8 MB.
 """
 
 import math
@@ -36,7 +31,7 @@ __all__ = [
 TIERS = ("starter", "pro", "business", "enterprise")
 
 # The share of big_co.md §1's counts this build draws (see the module docstring).
-SCALE = 0.10
+SCALE = 0.115
 
 
 def scaled(count: int) -> int:

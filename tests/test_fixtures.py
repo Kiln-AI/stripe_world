@@ -12,12 +12,14 @@ it for everything else in the run, and `copy.copy(world)` is the supported way
 to say "this world, writing somewhere else".
 
 `small_co`'s rebuild is in `test_small_co.py`; `big_co`'s is here. `big_co` replays about
-380 customers over 18 months, so its case takes about half a minute.
+430 customers over 18 months, so its case takes about half a minute. `big_co`'s state file is
+not committed: its rebuild is checked against the hash its committed `fixture.yaml` records.
 """
 
 import copy
 import hashlib
 import importlib.util
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -68,17 +70,24 @@ def test_the_recipe_still_makes_the_committed_empty_bytes(
 def test_the_recipe_still_makes_the_committed_big_co_bytes(
     generate: Any, world: seahaven.World, tmp_path: Path
 ) -> None:
-    """`big_co` rebuilt into a temporary directory is byte-identical to the committed file."""
+    """`big_co`'s state file is not committed (D-017), only its `fixture.yaml`. Given just that
+    sidecar, `ensure` rebuilds the state file, and the rebuild hashes to the `file_sha256` the
+    sidecar records (`ensure` raises otherwise)."""
     elsewhere = copy.copy(world)
     elsewhere.fixtures_dir = tmp_path / "fixtures"
-    elsewhere.fixtures_dir.mkdir()
+    (elsewhere.fixtures_dir / "big_co").mkdir(parents=True)
+    shutil.copyfile(
+        world.fixtures_dir / "big_co" / "fixture.yaml",
+        elsewhere.fixtures_dir / "big_co" / "fixture.yaml",
+    )
 
-    fixture = generate.build("big_co", world=elsewhere)
+    state = generate.ensure("big_co", world=elsewhere)
 
-    assert fixture.now == generate.NOW
-    assert fixture.description == generate.DESCRIPTIONS["big_co"]
+    assert _sha256(state) == generate.recorded_sha256(world.fixtures_dir / "big_co")
+    assert _sha256(state) == _sha256(world.fixtures_dir / "big_co" / "state.sqlite")
+    assert generate.ensure("big_co", world=elsewhere) == state  # present: left alone
     committed = next(frozen for frozen in world.fixtures() if frozen.id == "big_co")
-    assert _sha256(fixture.state_path) == _sha256(committed.state_path)
+    assert committed.now == generate.NOW
     assert committed.description == generate.DESCRIPTIONS["big_co"]
 
 

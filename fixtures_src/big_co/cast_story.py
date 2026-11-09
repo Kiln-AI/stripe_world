@@ -1,12 +1,19 @@
 """The dense cast as steps (`cast.py`): a customer at each member's `created`, then one step per
 beat, every one an API call through the world's dispatcher at the beat's instant.
 
-The cast's subscriptions ride the same driver as the population. `CastHooks` answers the
-driver for them: a retry pays when the card it would charge is a good one, an unpaid
-subscription is closed 45 days on (the account's dunning rule, from `Lives`), and nothing is
-drawn at a boundary. `RoutedHooks` sends each subscription's questions to its owner.
+**The drawn population replays exactly as it would without the cast.** Every cast step (its
+beats, and its subscriptions' renewals, retries and finalizations) runs on a `CastTimeline`: the
+company's one timeline, so history interleaves in time order, but with an id stream of the
+cast's own (`seahaven.ids.Ids`), so no id the population mints moves. The cast has its own
+subscription driver with `CastHooks` (a retry pays when the card it would charge is good; an
+unpaid subscription closes 45 days on, the account's rule), never draws from the population's
+`rng`, and schedules its own April SLA credits by the same rule, so the population's credits
+keep their slots. What the cast still shares is the account balance, so payout amounts include
+its money.
 """
 
+import dataclasses
+import hashlib
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -34,25 +41,54 @@ from fixtures_src.big_co.cast import (
     Subscribe,
 )
 from fixtures_src.big_co.shape import Shape
-from fixtures_src.big_co.simulate import Catalog, Lives
+from fixtures_src.big_co.simulate import SLA_SELECT_AT, Catalog, Lives
 from fixtures_src.replay import cards
 from fixtures_src.replay.client import Client
+from fixtures_src.replay.clock import plus
 from fixtures_src.replay.subscriptions import Subscriptions, finalize_when_due
 from fixtures_src.replay.timeline import FixtureBuildError, Timeline
+from seahaven.ids import Ids
 
 from seahaven_stripe_world import _json, _time
 from seahaven_stripe_world.billing import magic_cards
 
-__all__ = ["CastHooks", "CastStory", "RoutedHooks"]
+__all__ = ["CastHooks", "CastStory", "CastTimeline"]
+
+# The cast's own id stream: fixed, so the cast's ids are as reproducible as the population's.
+CAST_IDS_SEED = hashlib.sha256(b"big_co dense cast").digest()
 
 _GOOD = frozenset(magic_cards.fingerprint(card.number) for card in cards.GOOD)
+
+
+class CastTimeline(Timeline):
+    """The company's timeline, seen by the cast: every step it adds runs with the cast's ids."""
+
+    def __init__(self, timeline: Timeline, ids: Ids) -> None:
+        self.timeline = timeline
+        self.ids = ids
+        self.until = timeline.until
+
+    @property
+    def now(self) -> str:
+        return self.timeline.now
+
+    def add(self, at: str, label: str, run: Callable[[seahaven.Ctx], None]) -> bool:
+        ids = self.ids
+
+        def in_cast_stream(ctx: seahaven.Ctx) -> None:
+            run(dataclasses.replace(ctx, ids=ids))
+
+        return self.timeline.add(at, label, in_cast_stream)
+
+    def run(self) -> None:
+        raise FixtureBuildError("run the company's timeline, not the cast's view of it")
 
 
 class CastStory:
     def __init__(
         self, tl: Timeline, client: Client, catalog: Catalog, lives: Lives, shape: Shape
     ) -> None:
-        self.tl = tl
+        self.tl = CastTimeline(tl, Ids(CAST_IDS_SEED))
         self.client = client
         self.catalog = catalog
         self.lives = lives
@@ -61,11 +97,10 @@ class CastStory:
         self.subs: dict[str, list[str]] = {}  # member key -> subscription ids, oldest first
         self.members: dict[str, Member] = {}
         self.owned: set[str] = set()  # every cast subscription id
+        self.driver = Subscriptions(self.tl, client, CastHooks(self))
 
     def _driver(self) -> Subscriptions:
-        if self.lives.subs is None:
-            raise FixtureBuildError("Lives.subs is not set")
-        return self.lives.subs
+        return self.driver
 
     # --- scheduling -----------------------------------------------------------------------------
 
@@ -76,6 +111,13 @@ class CastStory:
             for beat in member.beats:
                 self.tl.add(beat.at, f"cast {member.key}: {type(beat).__name__}",
                             self._beat(member.key, beat))  # fmt: skip
+        self.tl.add(SLA_SELECT_AT, "cast SLA batch", self._sla_select)
+
+    def _sla_select(self, ctx: seahaven.Ctx) -> None:
+        """The April outage credits for the cast, by the account's rule (`Lives`)."""
+        customers = self.lives.sla_customers(ctx, only=set(self.customers.values()))
+        for slot, customer in zip(Lives.sla_slots(len(customers)), customers, strict=True):
+            self.tl.add(slot, "cast SLA credit", self.lives.sla_credit(customer))
 
     def _create(self, member: Member) -> Callable[[seahaven.Ctx], None]:
         def run(ctx: seahaven.Ctx) -> None:
@@ -92,6 +134,7 @@ class CastStory:
             self.customers[member.key] = self.client.call(ctx, "POST", "/v1/customers", params)[
                 "id"
             ]
+            self.lives.sla_excluded.add(self.customers[member.key])
 
         return run
 
@@ -498,30 +541,22 @@ class CastHooks:
         return row is not None and row["fp"] in _GOOD
 
     def on_status_change(self, ctx: seahaven.Ctx, sub_id: str, old: str, new: str) -> None:
-        self.story.lives.on_status_change(ctx, sub_id, old, new)
+        """An unpaid subscription is closed by customer success 45 days on (as `Lives` does)."""
+        if new != "unpaid":
+            return
+        story = self.story
+        when = plus(ctx.clock.iso(), days=story.shape.unpaid_cancel_after_days)
 
+        def close(ctx: seahaven.Ctx) -> None:
+            row = ctx.db.one("SELECT status FROM subscriptions WHERE id = ?", sub_id)
+            if row is None or row["status"] not in ("active", "past_due", "trialing", "unpaid"):
+                return
+            story.client.cancel_subscription(
+                ctx,
+                sub_id,
+                feedback="customer_service",
+                comment="Unpaid: closed by customer success",
+            )
+            story.driver.follow(ctx, sub_id)
 
-class RoutedHooks:
-    """One `Hooks` for the driver: the cast's subscriptions to `CastHooks`, the rest to `Lives`."""
-
-    def __init__(self, lives: Lives, cast: CastHooks) -> None:
-        self.lives = lives
-        self.cast = cast
-
-    def _for(self, sub_id: str) -> Any:
-        return self.cast if sub_id in self.cast.story.owned else self.lives
-
-    def before_boundary(self, ctx: seahaven.Ctx, sub_id: str, n: int) -> None:
-        self._for(sub_id).before_boundary(ctx, sub_id, n)
-
-    def after_boundary(self, ctx: seahaven.Ctx, sub_id: str, n: int) -> None:
-        self._for(sub_id).after_boundary(ctx, sub_id, n)
-
-    def on_open_invoice(self, ctx: seahaven.Ctx, sub_id: str, invoice_id: str) -> None:
-        self._for(sub_id).on_open_invoice(ctx, sub_id, invoice_id)
-
-    def on_retry(self, ctx: seahaven.Ctx, sub_id: str, invoice_id: str, attempt: int) -> bool:
-        return bool(self._for(sub_id).on_retry(ctx, sub_id, invoice_id, attempt))
-
-    def on_status_change(self, ctx: seahaven.Ctx, sub_id: str, old: str, new: str) -> None:
-        self._for(sub_id).on_status_change(ctx, sub_id, old, new)
+        story.tl.add(when, f"close unpaid {sub_id}", close)

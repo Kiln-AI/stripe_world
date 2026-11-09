@@ -190,6 +190,9 @@ class Lives:
         self.concessions = 0
         self.downgrades = 0  # scheduled downgrades made
         self.downgrades_pending = 0  # picked, their step not yet run
+        # Customers whose SLA credits someone else schedules (the dense cast, `cast_story.py`),
+        # so the drawn population's credits land in the same slots with or without them.
+        self.sla_excluded: set[str] = set()
 
     def _driver(self) -> Subscriptions:
         if self.subs is None:
@@ -1022,7 +1025,9 @@ class Lives:
     def schedule_sla_batch(self) -> None:
         self.tl.add(SLA_SELECT_AT, "SLA batch", self._sla_select)
 
-    def _sla_select(self, ctx: seahaven.Ctx) -> None:
+    def sla_customers(self, ctx: seahaven.Ctx, *, only: set[str] | None = None) -> list[str]:
+        """Customers on Business or Enterprise through the April 14 outage, first signup first:
+        `only` those given, else everyone not in `sla_excluded`."""
         business = [pid for pid, tier in self.catalog.tier_of_price.items() if tier == "business"]
         rows = ctx.db.rows(
             "SELECT s.customer, MIN(s.created) AS first_at, MIN(s.id) AS first_id"
@@ -1035,21 +1040,29 @@ class Lives:
             _json.dumps(business),
             self.catalog.products["enterprise"],
         )
-        if not rows:
-            return
-        # Business hours in Denver, 2026-04-20 to 04-24: 09:00-17:00 MDT is 15:00-23:00Z.
+        customers = [str(row["customer"]) for row in rows]
+        if only is not None:
+            return [c for c in customers if c in only]
+        return [c for c in customers if c not in self.sla_excluded]
+
+    @staticmethod
+    def sla_slots(n: int) -> list[str]:
+        """`n` instants spread over business hours in Denver, 2026-04-20 to 04-24 (09:00-17:00
+        MDT is 15:00-23:00Z)."""
         slots = [
             plus(f"2026-04-{20 + day}T15:00:00.000Z", minutes=minute)
             for day in range(5)
             for minute in range(8 * 60)
         ]
-        stride = len(slots) / len(rows)
-        for n, row in enumerate(rows):
-            self.tl.add(
-                slots[int(n * stride)], "SLA credit", self._sla_credit(str(row["customer"]))
-            )
+        stride = len(slots) / max(1, n)
+        return [slots[int(k * stride)] for k in range(n)]
 
-    def _sla_credit(self, customer: str) -> Run:
+    def _sla_select(self, ctx: seahaven.Ctx) -> None:
+        customers = self.sla_customers(ctx)
+        for slot, customer in zip(self.sla_slots(len(customers)), customers, strict=True):
+            self.tl.add(slot, "SLA credit", self.sla_credit(customer))
+
+    def sla_credit(self, customer: str) -> Run:
         def run(ctx: seahaven.Ctx) -> None:
             invoice = ctx.db.one(
                 "SELECT id, total FROM invoices WHERE customer = ? AND status = 'paid'"

@@ -12,7 +12,7 @@ import random
 import seahaven
 from fixtures_src import accounts
 from fixtures_src.big_co.cast import CAST, ScheduleDowngrade, Service
-from fixtures_src.big_co.cast_story import CastHooks, CastStory, RoutedHooks
+from fixtures_src.big_co.cast_story import CastStory
 from fixtures_src.big_co.loose_ends import scripted
 from fixtures_src.big_co.population import NOW, draw_population
 from fixtures_src.big_co.shape import SHAPE, scaled
@@ -128,10 +128,9 @@ def build(inst: seahaven.Instance) -> None:
         catalog = Catalog()
         catalog.schedule(tl, client)
         lives = Lives(tl, client, catalog, rng, SHAPE)
-        story = CastStory(tl, client, catalog, lives, SHAPE)
-        lives.subs = Subscriptions(tl, client, RoutedHooks(lives, CastHooks(story)))
+        lives.subs = Subscriptions(tl, client, lives)
         lives.schedule(draw_population(rng, SHAPE) + scripted(SHAPE))
-        story.schedule(CAST)
+        CastStory(tl, client, catalog, lives, SHAPE).schedule(CAST)
         lives.schedule_sla_batch()
         Payouts(tl, client, destination=accounts.OSTRANDER.bank_account_id).schedule(
             business_days()
