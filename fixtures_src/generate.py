@@ -100,7 +100,8 @@ DESCRIPTIONS = {
         "over 18 months, from a migration off a legacy billing system through sales-led growth, "
         "with per-technician seat plans, annual contracts invoiced on terms, sales tax, "
         "renewals, upgrades, churn, dunning, refunds, disputes, credit notes and daily payouts, "
-        "plus scripted loose ends. Good for evals that need a realistic account at scale: "
+        "plus scripted loose ends and a hand-written cast of about 50 customers whose states "
+        "overlap. Good for evals that need a realistic account at scale: "
         "pagination, search, aggregation and needle-in-a-haystack lookups."
     ),
 }

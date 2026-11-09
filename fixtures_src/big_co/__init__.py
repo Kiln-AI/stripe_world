@@ -2,7 +2,8 @@
 
 `build(inst)` replays 18 months of a field-service SaaS company through the world's own code: the
 catalog, a drawn population (a migration cohort plus organic and sales-led growth), each
-subscription's life, the scripted loose ends, the SLA credit batch and the business-day payouts,
+subscription's life, the scripted loose ends, the hand-written dense cast (`cast.py`), the SLA
+credit batch and the business-day payouts,
 then checks the result against the invariants, the guards and `EXPECTATIONS`.
 """
 
@@ -10,6 +11,8 @@ import random
 
 import seahaven
 from fixtures_src import accounts
+from fixtures_src.big_co.cast import CAST, ScheduleDowngrade, Service
+from fixtures_src.big_co.cast_story import CastHooks, CastStory, RoutedHooks
 from fixtures_src.big_co.loose_ends import scripted
 from fixtures_src.big_co.population import NOW, draw_population
 from fixtures_src.big_co.shape import SHAPE, scaled
@@ -48,6 +51,13 @@ def _count(name: str, table: str, where: str, low: int, high: int = _ANY) -> Exp
 _LOOSE_ENDS = len(scripted(SHAPE))
 # The queue of four, two inquiries and one under review (big_co.md §5), and one each won and lost.
 _SCRIPTED_DISPUTES = 9
+# The dense cast (`cast.py`): its members, the disputes its services payments open, and the
+# downgrades it schedules. It does not scale.
+_CAST = len(CAST)
+_CAST_DISPUTES = sum(
+    1 for m in CAST for b in m.beats if isinstance(b, Service) and b.card is not None
+)
+_CAST_DOWNGRADES = sum(1 for m in CAST for b in m.beats if isinstance(b, ScheduleDowngrade))
 
 
 # big_co.md §8. The ranges that grow with the population are the spec's at `SCALE`, plus the
@@ -56,11 +66,17 @@ _SCRIPTED_DISPUTES = 9
 # expected 70%: a 2% unrecovered decline per renewal plus churn), and disputes (0.3% of a few
 # thousand card-paid periods is single digits, beside the nine scripted).
 EXPECTATIONS: tuple[Expectation, ...] = (
-    _count("customers", "customers", "1", scaled(2800) + _LOOSE_ENDS, scaled(3200) + _LOOSE_ENDS),
-    _count("subscriptions active", "subscriptions", "status = 'active'", 190, 260),
+    _count(
+        "customers",
+        "customers",
+        "1",
+        scaled(2800) + _LOOSE_ENDS + _CAST,
+        scaled(3200) + _LOOSE_ENDS + _CAST,
+    ),
+    _count("subscriptions active", "subscriptions", "status = 'active'", 190, 280),
     *(_count(f"subscriptions {s}", "subscriptions", f"status = '{s}'", 3) for s in _STATUSES),
     _count("subscriptions incomplete", "subscriptions", "status = 'incomplete'", 1),
-    _count("disputes", "disputes", "1", 10, scaled(110) + _SCRIPTED_DISPUTES),
+    _count("disputes", "disputes", "1", 10, scaled(110) + _SCRIPTED_DISPUTES + _CAST_DISPUTES),
     *(_count(f"disputes {s}", "disputes", f"status = '{s}'", 1) for s in _DISPUTE_STAGES),
     _count("payouts", "payouts", "1", 350, 400),
     _count("payouts pending", "payouts", "status = 'pending'", 1),
@@ -89,8 +105,8 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         "scheduled downgrades",
         "subscription_schedules",
         "status = 'active' AND json_array_length(phases) = 2",
-        SHAPE.scheduled_downgrades,
-        SHAPE.scheduled_downgrades,
+        SHAPE.scheduled_downgrades + _CAST_DOWNGRADES,
+        SHAPE.scheduled_downgrades + _CAST_DOWNGRADES,
     ),
     _count(
         "tax-exempt customers",
@@ -112,8 +128,10 @@ def build(inst: seahaven.Instance) -> None:
         catalog = Catalog()
         catalog.schedule(tl, client)
         lives = Lives(tl, client, catalog, rng, SHAPE)
-        lives.subs = Subscriptions(tl, client, lives)
+        story = CastStory(tl, client, catalog, lives, SHAPE)
+        lives.subs = Subscriptions(tl, client, RoutedHooks(lives, CastHooks(story)))
         lives.schedule(draw_population(rng, SHAPE) + scripted(SHAPE))
+        story.schedule(CAST)
         lives.schedule_sla_batch()
         Payouts(tl, client, destination=accounts.OSTRANDER.bank_account_id).schedule(
             business_days()
