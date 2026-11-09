@@ -12,10 +12,15 @@ __all__ = ["Payouts"]
 
 
 class Payouts:
-    def __init__(self, timeline: Timeline, client: Client, *, destination: str) -> None:
+    def __init__(
+        self, timeline: Timeline, client: Client, *, destination: str, automatic: bool = False
+    ) -> None:
         self.timeline = timeline
         self.client = client
         self.destination = destination
+        # True: Stripe's automatic schedule (`automatic: true`), as big_co's daily payouts are;
+        # False: a manual `POST /v1/payouts`, as small_co's Monday payouts are.
+        self.automatic = automatic
 
     def schedule(self, instants: Iterable[str]) -> None:
         """At each instant: `GET /v1/balance`; when the available usd amount is positive,
@@ -31,12 +36,17 @@ class Payouts:
         )
         if amount <= 0:
             return
-        payout = self.client.call(
-            ctx,
-            "POST",
-            "/v1/payouts",
-            {"amount": amount, "currency": "usd", "destination": self.destination},
-        )
+        if self.automatic:
+            payout = engine.automatic_payout(
+                ctx, amount=amount, currency="usd", destination=self.destination
+            )
+        else:
+            payout = self.client.call(
+                ctx,
+                "POST",
+                "/v1/payouts",
+                {"amount": amount, "currency": "usd", "destination": self.destination},
+            )
         row = ctx.db.one("SELECT arrival_date FROM payouts WHERE id = ?", payout["id"])
         if row is not None:
             self.timeline.add(

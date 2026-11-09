@@ -1,7 +1,7 @@
 """The committed `big_co` fixture: Ostrander Systems (components/big_co.md §9).
 
 The drawn population is the user's scaled choice (`fixtures_src/big_co/shape.py`), about 380
-customers, plus the 47-member dense cast (`test_big_co_cast.py`): about 430 in all. The state file
+customers, plus the 49-member dense cast (`test_big_co_cast.py`): about 430 in all. The state file
 is not committed (D-017); the session rebuilds it against its recorded hash. Every scripted loose
 end of big_co.md §5 is asserted by company name, as the tools and the database show it.
 """

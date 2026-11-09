@@ -512,7 +512,7 @@ ORDER BY x_seq
 ```json rows
 [
   {"id": "SWITCH25", "duration": "repeating", "duration_in_months": 3, "percent_off": "25", "amount_off": null, "times_redeemed": 17, "valid": 1},
-  {"id": "MSPG10", "duration": "forever", "duration_in_months": null, "percent_off": "10", "amount_off": null, "times_redeemed": 3, "valid": 1},
+  {"id": "MSPG10", "duration": "forever", "duration_in_months": null, "percent_off": "10", "amount_off": null, "times_redeemed": 5, "valid": 1},
   {"id": "FRHA10", "duration": "forever", "duration_in_months": null, "percent_off": "10", "amount_off": null, "times_redeemed": 11, "valid": 1},
   {"id": "RMEC10", "duration": "forever", "duration_in_months": null, "percent_off": "10", "amount_off": null, "times_redeemed": 3, "valid": 1},
   {"id": "lwTgEUnM", "duration": "once", "duration_in_months": null, "percent_off": null, "amount_off": 30000, "times_redeemed": 1, "valid": 1},
@@ -527,7 +527,7 @@ ORDER BY x_seq
 Starter and Pro signups start a 14-day trial with a card, and Business trials set up by sales
 have no card and pause if none is added. Enterprise contracts are `send_invoice`, 30 days, paid by
 card or marked paid outside Stripe (check or wire). Dunning is 8 tries over 3 weeks, then
-`unpaid`; customer success closes an unpaid subscription 45 days later. Payouts are manual, every
+`unpaid`; customer success closes an unpaid subscription 45 days later. Payouts are automatic (`automatic: true`, Stripe's own schedule), every
 business day at 15:00Z, of the whole available balance.
 
 **One-off services and disputes.** Card customers now and then buy a one-off service (*On-site
@@ -546,7 +546,7 @@ contact email), migrated customers with no email, inconsistent CRM metadata keys
 customer-success notes in `description`, and leftover draft invoices on unpaid subscriptions that
 were later closed.
 
-**The dense cast.** Beside the drawn population and the loose ends, 47 customers are written
+**The dense cast.** Beside the drawn population and the loose ends, 49 customers are written
 by hand in `fixtures_src/big_co/cast.py` and replayed by `cast_story.py` through the same API
 and the same account habits. Each carries several overlapping states at once (an annual plan on
 a coupon with a seat change still to bill, a credit left on a subscription that is ending, a
@@ -587,22 +587,22 @@ SELECT what, n FROM (
 
 ```json rows
 [
-  {"what": "customers", "n": 426},
+  {"what": "customers", "n": 428},
   {"what": "migrated customers", "n": 168},
-  {"what": "subscriptions", "n": 427},
+  {"what": "subscriptions", "n": 429},
   {"what": "subscription schedules", "n": 8},
-  {"what": "invoices", "n": 3229},
+  {"what": "invoices", "n": 3233},
   {"what": "open invoices", "n": 53},
-  {"what": "charges", "n": 3016},
+  {"what": "charges", "n": 3020},
   {"what": "failed charges", "n": 172},
   {"what": "refunds", "n": 83},
   {"what": "disputes", "n": 24},
-  {"what": "credit notes", "n": 98},
+  {"what": "credit notes", "n": 99},
   {"what": "payouts", "n": 375},
   {"what": "products", "n": 80},
   {"what": "prices", "n": 104},
   {"what": "coupons", "n": 9},
-  {"what": "events", "n": 1478}
+  {"what": "events", "n": 1483}
 ]
 ```
 
@@ -728,7 +728,7 @@ SELECT status, count(*) AS n FROM subscriptions GROUP BY status ORDER BY status
 
 ```json rows
 [
-  {"status": "active", "n": 252},
+  {"status": "active", "n": 254},
   {"status": "canceled", "n": 138},
   {"status": "incomplete", "n": 1},
   {"status": "incomplete_expired", "n": 3},
@@ -789,8 +789,8 @@ ORDER BY renews_at, s.id
 ```json rows
 [
   {"name": "Benjamin Zamora Comfort Systems", "id": "sub_sched_1wwuiFndXq8NvK2epf4ZDSc8", "plan_now": "pro_monthly", "plan_at_renewal": "starter_monthly", "renews_at": "2026-09-09T20:53:29.000Z"},
-  {"name": "Canyon Lake HVAC", "id": "sub_sched_1wyYL2ndXq8NvK2ecTx8wrK1", "plan_now": "business_monthly", "plan_at_renewal": "pro_monthly", "renews_at": "2026-09-14T16:00:00.000Z"},
-  {"name": "Silver Creek Mechanical", "id": "sub_sched_1wk2eOndXq8NvK2eFDIN0Zqo", "plan_now": "pro_annual", "plan_at_renewal": "starter_annual", "renews_at": "2027-02-09T17:00:00.000Z"},
+  {"name": "Canyon Lake HVAC", "id": "sub_sched_1wyYL2ndXq8NvK2eEzrXPs17", "plan_now": "business_monthly", "plan_at_renewal": "pro_monthly", "renews_at": "2026-09-14T16:00:00.000Z"},
+  {"name": "Silver Creek Mechanical", "id": "sub_sched_1wk2eOndXq8NvK2eAwFMtVpL", "plan_now": "pro_annual", "plan_at_renewal": "starter_annual", "renews_at": "2027-02-09T17:00:00.000Z"},
   {"name": "Fenwick & Sons Drain & Sewer", "id": "sub_sched_1wsrBGndXq8NvK2es2YOELyh", "plan_now": "pro_annual", "plan_at_renewal": "starter_annual", "renews_at": "2027-07-31T17:18:03.000Z"}
 ]
 ```
@@ -833,7 +833,7 @@ ORDER BY migrated
 
 ```json rows
 [
-  {"migrated": 0, "n": 258},
+  {"migrated": 0, "n": 260},
   {"migrated": 1, "n": 168}
 ]
 ```
@@ -849,6 +849,6 @@ ORDER BY n
 
 ```json rows
 [
-  {"n": 88, "total": 21466947, "first": "2026-04-20T15:00:00.000Z", "last": "2026-04-24T22:27:00.000Z"}
+  {"n": 89, "total": 21694152, "first": "2026-04-20T15:00:00.000Z", "last": "2026-04-24T22:27:00.000Z"}
 ]
 ```

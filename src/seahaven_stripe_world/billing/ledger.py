@@ -319,6 +319,7 @@ def create_payout(
     description: str | None,
     statement_descriptor: str | None,
     metadata_text: str = "{}",
+    automatic: bool = False,
 ) -> dict[str, Any]:
     """Write the payout row (born `pending` — a frozen clock never advances it
     to `in_transit` or `paid`; `settle_payout` is the explicit transition),
@@ -346,13 +347,16 @@ def create_payout(
         "INSERT INTO payouts (id, x_seq, created, amount, arrival_date, automatic,"
         " currency, description, destination, metadata, method, reconciliation_status,"
         " source_type, statement_descriptor, status, type)"
-        " VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'completed', 'bank_account', ?, 'pending',"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', 'bank_account', ?, 'pending',"
         " 'bank_account')",
         id_,
         _seq.next_seq(ctx, "payouts"),
         now_iso,
         amount,
         arrival,
+        # `automatic` is Stripe's own payout schedule; the API's create is always manual. Only
+        # the fixture generator's payout schedule (`fixtures_src/replay/engine.py`) passes True.
+        int(automatic),
         currency,
         description,
         destination if destination is not None else _ids.stripe_id(ctx, "ba_", timestamp=now_iso),

@@ -14,12 +14,13 @@ A beat is `(kind, at, *args)`; `Lives` runs them instead of the random draws:
 - `("ramp", (seats, end_iso), ...)`: the Enterprise deal is a ramp schedule of these phases.
 """
 
+import hashlib
 from dataclasses import replace
 from typing import Any
 
 from fixtures_src.big_co.population import Interval, Prospect, Tier, Trial, crm_id
 from fixtures_src.big_co.shape import SERVICES, Shape
-from fixtures_src.replay import cards
+from fixtures_src.replay import cards, people
 from fixtures_src.replay.cards import Card
 
 __all__ = ["scripted"]
@@ -243,12 +244,29 @@ def scripted(shape: Shape) -> list[Prospect]:
                script=(("onboarding", f"2026-09-01T13:{n * 10 + 5:02d}:00.000Z",
                         "onboarding_business"),))
         )  # fmt: skip
-    # Numbered in a fixed order: a phone number each, and a CRM id for the sales-led accounts.
+    # Numbered in a fixed order: a phone number each. The street address and the sales-led
+    # accounts' CRM id are derived from the company name, so each is its own and none of them
+    # runs in a sequence a reader could spot (the population draws both at random).
     return [
         replace(
             p,
             phone=f"+1{_AREA[str(p.address['state'])]}55501{10 + i:02d}",
-            metadata={"crm_account_id": crm_id(810000000000 + i)} if p.metadata else {},
+            address=dict(p.address, line1=_street(p.company)),
+            metadata=(
+                {"crm_account_id": crm_id(10**11 + _digest(p.company, "crm") % (9 * 10**11))}
+                if p.metadata
+                else {}
+            ),
         )
         for i, p in enumerate(out)
     ]
+
+
+def _digest(company: str, purpose: str) -> int:
+    return int(hashlib.sha256(f"big_co loose end {purpose} {company}".encode()).hexdigest(), 16)
+
+
+def _street(company: str) -> str:
+    """A street address of the company's own, on one of the population's street names."""
+    digest = _digest(company, "street")
+    return f"{100 + digest % 9800} {people.STREET_NAMES[digest // 9800 % len(people.STREET_NAMES)]}"

@@ -132,9 +132,9 @@ def build(inst: seahaven.Instance) -> None:
         lives.schedule(draw_population(rng, SHAPE) + scripted(SHAPE))
         CastStory(tl, client, catalog, lives, SHAPE).schedule(CAST)
         lives.schedule_sla_batch()
-        Payouts(tl, client, destination=accounts.OSTRANDER.bank_account_id).schedule(
-            business_days()
-        )
+        Payouts(
+            tl, client, destination=accounts.OSTRANDER.bank_account_id, automatic=True
+        ).schedule(business_days())
         tl.run()
         refresh_balance_statuses(ctx, now=NOW)
         refresh_coupon_validity(ctx, now=NOW)

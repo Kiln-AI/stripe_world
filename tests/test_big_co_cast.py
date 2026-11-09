@@ -7,6 +7,7 @@ The visibility tests go through `stripe_api_read` with the real MCP catalogue, n
 suite's widened one, so every fact they assert is one an agent can reach.
 """
 
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -321,6 +322,40 @@ def test_precedent_invoice_text(instance: seahaven.Instance) -> None:
     )
 
 
+def test_payouts_are_automatic(instance: seahaven.Instance) -> None:
+    """The daily payouts run on Stripe's automatic schedule, so `payout=` reconciliation applies."""
+    payouts = _all(instance, "GetPayouts")
+    assert payouts and all(p["automatic"] for p in payouts)
+
+
+def test_only_duplicate_records_share_a_street_address(instance: seahaven.Instance) -> None:
+    """No two unrelated companies share an address: only a company's own second record does
+    (the population's variant-name duplicates and the cast's P02 pairs)."""
+    shared = _rows(
+        instance,
+        "SELECT group_concat(name, '|') AS names FROM customers"
+        " GROUP BY json_extract(address, '$.line1'), json_extract(address, '$.city')"
+        " HAVING count(*) > 1 ORDER BY 1",
+    )
+    for row in shared:
+        a, b = row["names"].split("|")
+        assert a.split()[0] == b.split()[0], row
+
+
+def test_crm_ids_are_not_sequential(instance: seahaven.Instance) -> None:
+    """Every CRM record id looks drawn, not numbered: no two differ by less than 1,000."""
+    ids = sorted(
+        int(row["v"][3:])
+        for row in _rows(
+            instance,
+            "SELECT j.value AS v FROM customers c, json_each(c.metadata) j"
+            " WHERE j.key IN ('crm_account_id', 'CRM ID', 'crmAccountId') ORDER BY 1",
+        )
+    )
+    assert len(ids) > 80
+    assert all(b - a >= 1000 for a, b in pairwise(ids))
+
+
 def test_every_customer_has_a_us_address(instance: seahaven.Instance) -> None:
     assert (
         _rows(
@@ -516,6 +551,8 @@ def test_p10_contracts_on_terms(instance: seahaven.Instance) -> None:
 
 
 def test_p11_locations_tied_in_metadata(instance: seahaven.Instance) -> None:
+    """Keystone: the child's customer and subscription both point at the parent. Riverstone: only
+    the child's subscription does, and the child carries the parent's association code."""
     parent = _customer(instance, "keystone")
     child = _customer(instance, "keystone_greeley")
     assert child["metadata"]["parent_account"] == parent["id"]
@@ -524,6 +561,15 @@ def test_p11_locations_tied_in_metadata(instance: seahaven.Instance) -> None:
         == _sub(instance, "keystone")["id"]
     )
     assert "parent_account" not in _customer(instance, "keystone_climate")["metadata"]
+    assert "parent_account" not in _customer(instance, "riverstone_fw")["metadata"]
+    child_sub = _sub(instance, "riverstone_fw")
+    assert child_sub["metadata"]["master_agreement"] == _sub(instance, "riverstone")["id"]
+    assert len(child_sub["discounts"]) == 1 and len(_sub(instance, "riverstone")["discounts"]) == 1
+    for key in ("keystone", "ironwood", "thistle_creek"):
+        assert _customer(instance, key)[
+            "description"
+        ]  # the CS notes the gate asked for (F2, F3, S5)
+    assert _customer(instance, "pinecrest")["description"] is None
 
 
 def test_p12_came_back_after_cancelling(instance: seahaven.Instance) -> None:

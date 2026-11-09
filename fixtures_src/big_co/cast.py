@@ -18,6 +18,7 @@ The renewals, trial ends, dunning retries and the April SLA credits are not beat
 subscription driver and the company's SLA batch do them, exactly as for the drawn population.
 """
 
+import hashlib
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -275,9 +276,11 @@ class Member:
         }
 
 
-def _crm(n: int) -> dict[str, str]:
-    """The sales-led accounts' CRM record id (`006` and 12 digits), under the key most use."""
-    return {"crm_account_id": f"006{820000000000 + n:012d}"}
+def _crm(n: int, key: str = "crm_account_id") -> dict[str, str]:
+    """A sales-led account's CRM record id: `006` and 12 digits, as random-looking as the drawn
+    population's (a hash of the member's number, so it is fixed), under the key most use."""
+    digest = int(hashlib.sha256(f"big_co cast crm {n}".encode()).hexdigest(), 16)
+    return {key: f"006{10**11 + digest % (9 * 10**11):012d}"}
 
 
 # --- the cast, by pattern ----------------------------------------------------------------------
@@ -428,7 +431,7 @@ CAST: tuple[Member, ...] = (
             CancelAtPeriodEnd(t("2026-08-29T16:00"), "missing_features"),
             Service(t("2026-08-31T16:30"), REPORT, cards.DISPUTE_INQUIRY),
         ),
-        description="Asked about multi-location pricing on the last QBR.",
+        description="Owner prefers phone calls; billing contact changes often.",
         metadata=_crm(5),
     ),
     # P05 Ending at period end with a credit still on account; and one that left outright.
@@ -501,7 +504,7 @@ CAST: tuple[Member, ...] = (
             Refund(t("2026-07-09T15:40"), "invoice", 30000),
             CreditNote(t("2026-08-11T16:30"), 17820),
         ),
-        metadata={"CRM ID": "006820000000007"},
+        metadata=_crm(7, "CRM ID"),
     ),
     Member(
         "elkhorn", "P07", "Elkhorn Plumbing & Heating", "office@elkhornplumbing.com",
@@ -542,7 +545,8 @@ CAST: tuple[Member, ...] = (
             Subscribe(t("2026-02-05T16:00"), "business", 25, coupon="FRHA10"),
             Seats(t("2026-08-20T16:45"), 32, "always_invoice"),
         ),
-        metadata={"crmAccountId": "006820000000008"},
+        description="Renewal owner is the office manager, not the founder.",
+        metadata=_crm(8, "crmAccountId"),
     ),
     Member(
         "wren_valley", "P08", "Wren Valley Electric", "office@wrenvalleyelectric.com",
@@ -608,6 +612,7 @@ CAST: tuple[Member, ...] = (
             InvoiceMetadata(t("2025-08-24T15:10"), {"po_number": "PO-23-0917"}),
             Pay(t("2025-09-18T16:30"), out_of_band=True),
         ),
+        description="Pays by check — contact AP dept before the due date.",
         metadata=_crm(12),
     ),
     # P11 Locations of one company billed separately, tied together in metadata.
@@ -618,6 +623,7 @@ CAST: tuple[Member, ...] = (
             Card(t("2025-12-01T16:00"), VISA, (12, 2028)),
             Subscribe(t("2025-12-01T16:00"), "business", 18, "year", coupon="FRHA10"),
         ),
+        description="Asked about multi-location pricing on the last QBR.",
         metadata=_crm(13),
     ),
     Member(
@@ -637,6 +643,27 @@ CAST: tuple[Member, ...] = (
         (
             Card(t("2026-03-19T17:00"), AMEX, (10, 2028)),
             Subscribe(t("2026-03-19T17:00"), "pro", 4),
+        ),
+    ),
+    # P11, second pair: the link is only on the child's subscription, and the child carries
+    # the parent's association code.
+    Member(
+        "riverstone", "P11", "Riverstone Plumbing", "billing@riverstoneplumbing.com",
+        "+12145550177", t("2026-02-11T16:30"), ("2840 Marlow St", "Dallas", "TX", "75201"),
+        (
+            Card(t("2026-02-11T16:30"), MASTERCARD, (9, 2029)),
+            Subscribe(t("2026-02-11T16:30"), "business", 24, "year", coupon="MSPG10"),
+        ),
+        metadata=_crm(20),
+    ),
+    Member(
+        "riverstone_fw", "P11", "Riverstone Plumbing - Fort Worth",
+        "fortworth@riverstoneplumbing.com", "+18175550178", t("2026-06-09T15:00"),
+        ("1175 Quarry Rd", "Fort Worth", "TX", "76102"),
+        (
+            Card(t("2026-06-09T15:00"), VISA, (11, 2029)),
+            Subscribe(t("2026-06-09T15:00"), "pro", 5, coupon="MSPG10",
+                      metadata={"master_agreement": "{sub:riverstone}"}),
         ),
     ),
     # P12 Came back after cancelling: two subscriptions, the new one pointing at the old.
@@ -725,7 +752,6 @@ CAST: tuple[Member, ...] = (
             Card(t("2025-09-21T16:00"), VISA, (8, 2026)),
             Subscribe(t("2025-09-21T16:00"), "business", 14, "year", coupon="RMEC10"),
         ),
-        description="Renewal owner is the office manager, not the founder.",
         metadata=_crm(18),
     ),
     Member(
