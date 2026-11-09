@@ -6,13 +6,13 @@ Grammar (from https://docs.stripe.com/search):
     clause    = ["-"] field operator value
     field     = IDENT ("." IDENT)* | metadata "[" QUOTED_KEY "]"
     operator  = ":" | "~" | ">" | ">=" | "<" | "<="
-    value     = QUOTED_STRING | BARE_NUMBER | "null"
+    value     = QUOTED_STRING | BARE_NUMBER | "null"   # quoted with " or '
 
 Rules:
 - AND and OR are case-insensitive; space alone defaults to AND.
 - AND and OR cannot be mixed in one query.
 - Up to 10 clauses.
-- Quoted strings use ``\\`` to escape internal quotes.
+- Values are quoted with double or single quotes; ``\\`` escapes the quote in use.
 - ``null`` (case-insensitive) is a special presence/absence token.
 - Metadata fields: ``metadata["key"]`` with the key quoted.
 """
@@ -70,8 +70,11 @@ class Clause:
 
 _MAX_CLAUSES: Final = 10
 
-# Matches a quoted string, handling backslash-escaped quotes.
+# Matches a quoted string, handling backslash-escaped quotes. Stripe's search docs quote values
+# with double or single quotes alike (`email:'jenny.rosen@example.com'`), with `\\` escaping
+# the quote in use, as `metadata[...]` keys already allow below.
 _QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
+_QUOTED_SINGLE = re.compile(r"'((?:[^'\\]|\\.)*)'")
 
 # Matches metadata field: metadata["key"] or metadata['key']
 _METADATA = re.compile(r'metadata\["((?:[^"\\]|\\.)*)"\]|metadata\[\'((?:[^\'\\]|\\.)*)\'\]')
@@ -213,9 +216,9 @@ def _parse_value(text: str, pos: int) -> tuple[str | None, int]:
             "We were unable to parse your search query. Unexpected end of query after operator."
         )
 
-    # Quoted string value.
-    if text[pos] == '"':
-        m = _QUOTED.match(text, pos)
+    # Quoted string value, in double or single quotes.
+    if text[pos] in "\"'":
+        m = (_QUOTED if text[pos] == '"' else _QUOTED_SINGLE).match(text, pos)
         if not m:
             raise ParseError(
                 "We were unable to parse your search query. Unterminated quoted string."

@@ -658,3 +658,58 @@ class TestNegatedFtsBindParam:
         )
         names = [d["name"] for d in body["data"]]
         assert "Safe Widget" in names
+
+
+# ---------------------------------------------------------------------------
+# Quote styles: Stripe's docs quote values with single quotes as well as double
+# (`email:'jenny.rosen@example.com'`), with a backslash escaping the quote in use.
+# ---------------------------------------------------------------------------
+
+
+class TestQuoteStyles:
+    @pytest.mark.parametrize(
+        ("query", "value"),
+        [
+            ("name:'Chris Nguyen'", "Chris Nguyen"),
+            ('name:"Chris Nguyen"', "Chris Nguyen"),
+            ("name~'Nguyen'", "Nguyen"),
+            (r"name:'O\'Brien'", "O'Brien"),
+            (r'name:"Say \"hi\""', 'Say "hi"'),
+            ("name:'He said \"hi\"'", 'He said "hi"'),
+            ('name:"It\'s"', "It's"),
+        ],
+    )
+    def test_both_quote_styles_parse(self, query: str, value: str) -> None:
+        (clause,), _ = parse(query)
+        assert clause.field == "name" and clause.value == value
+
+    def test_single_quotes_combine_with_double(self) -> None:
+        clauses, comb = parse("email~'cnlessons' AND name:\"Chris Nguyen\"")
+        assert [c.value for c in clauses] == ["cnlessons", "Chris Nguyen"]
+        assert comb == Combinator.AND
+
+    def test_unterminated_single_quote_is_refused(self) -> None:
+        with pytest.raises(ParseError, match="Unterminated quoted string"):
+            parse("name:'Chris")
+
+    @pytest.mark.parametrize("quote", ['"', "'"])
+    def test_customers_exact_and_substring(self, instance: seahaven.Instance, quote: str) -> None:
+        chris = _write(instance, "/v1/customers", name="Chris Nguyen", email="chris@cnlessons.com")
+        _write(instance, "/v1/customers", name="Chris Nguyenton", email="cn@elsewhere.com")
+        q = quote
+        exact = _search(instance, "/v1/customers/search", f"name:{q}Chris Nguyen{q}")
+        assert [c["id"] for c in exact["data"]] == [chris["id"]]
+        by_name = _search(instance, "/v1/customers/search", f"name~{q}Nguyen{q}")
+        assert len(by_name["data"]) == 2
+        by_email = _search(instance, "/v1/customers/search", f"email~{q}cnlessons{q}")
+        assert [c["id"] for c in by_email["data"]] == [chris["id"]]
+
+    @pytest.mark.parametrize("quote", ['"', "'"])
+    def test_products_exact_and_substring(self, instance: seahaven.Instance, quote: str) -> None:
+        fleet = _write(instance, "/v1/products", name="Fleet Tracking")
+        _write(instance, "/v1/products", name="SMS Reminders")
+        q = quote
+        exact = _search(instance, "/v1/products/search", f"name:{q}Fleet Tracking{q}")
+        assert [p["id"] for p in exact["data"]] == [fleet["id"]]
+        partial = _search(instance, "/v1/products/search", f"name~{q}Track{q}")
+        assert [p["id"] for p in partial["data"]] == [fleet["id"]]
