@@ -27,6 +27,7 @@ from seahaven_stripe_world.dispatch.resource import (
     ResourceSpec,
     register,
 )
+from seahaven_stripe_world.resources import _lookup
 from seahaven_stripe_world.serialize.fields import OMIT, FieldMap, presence_sets, serializer_for
 from seahaven_stripe_world.stripe_errors import invalid_request
 
@@ -303,6 +304,7 @@ def _before_create(ctx: seahaven.Ctx, req: Request, cols: dict[str, object]) -> 
     # than NULL.
     cols.setdefault("tax_exempt", "none")
     cols.setdefault("delinquent", 0)
+    _check_default_payment_method(ctx, req, None)
     cols.setdefault("invoice_settings", _DEFAULT_INVOICE_SETTINGS)
     if "address" in cols:
         cols["address"] = _json.dumps(_canonical_address(req.params.get("address")))
@@ -310,6 +312,17 @@ def _before_create(ctx: seahaven.Ctx, req: Request, cols: dict[str, object]) -> 
         cols["shipping"] = _json.dumps(_canonical_shipping(req.params.get("shipping")))
     _stamp_balance_currency(cols)
     return cols
+
+
+def _check_default_payment_method(ctx: seahaven.Ctx, req: Request, customer: str | None) -> None:
+    """`invoice_settings[default_payment_method]` must be attached to this customer (a new
+    customer has none attached yet)."""
+    settings = req.params.get("invoice_settings")
+    pm = settings.get("default_payment_method") if isinstance(settings, dict) else None
+    if pm is not None:
+        _lookup.require_customer_payment_method(
+            ctx, pm, customer, param="invoice_settings[default_payment_method]"
+        )
 
 
 def _before_update(ctx: seahaven.Ctx, req: Request, sets: dict[str, object]) -> dict[str, object]:
@@ -334,6 +347,7 @@ def _before_update(ctx: seahaven.Ctx, req: Request, sets: dict[str, object]) -> 
             row["shipping"], req.params.get("shipping"), _canonical_shipping
         )
     if "invoice_settings" in sets:
+        _check_default_payment_method(ctx, req, str(row["id"]))
         sets["invoice_settings"] = _merge_canonical(
             row["invoice_settings"], req.params.get("invoice_settings"), _canonical_invoice_settings
         )

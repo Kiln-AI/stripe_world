@@ -550,6 +550,10 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
     if currency is None:
         pending = invoicing.pending_invoice_item_rows(ctx, customer["id"])
         currency = pending[0]["currency"] if pending else "usd"
+    if params.get("default_payment_method") is not None:
+        _lookup.require_customer_payment_method(
+            ctx, params["default_payment_method"], customer["id"], param="default_payment_method"
+        )
     auto_advance = params.get("auto_advance", False)
     extra_columns: dict[str, Any] = {
         "description": params.get("description"),
@@ -617,6 +621,10 @@ def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
             # (recorded), not from the update moment.
             due_date = _time.from_unix(_time.to_unix(row["created"]) + days_until_due * 86_400)
         ctx.db.execute("UPDATE invoices SET due_date = ? WHERE id = ?", due_date, row["id"])
+    if params.get("default_payment_method") is not None:
+        _lookup.require_customer_payment_method(
+            ctx, params["default_payment_method"], row["customer"], param="default_payment_method"
+        )
     for column in (
         "collection_method",
         "default_payment_method",

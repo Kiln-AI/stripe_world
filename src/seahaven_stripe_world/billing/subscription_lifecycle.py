@@ -488,8 +488,8 @@ def create_subscription(ctx: seahaven.Ctx, params: dict[str, Any]) -> dict[str, 
     # subscription's field stays null).
     default_pm = params.get("default_payment_method")
     if default_pm is not None:
-        _lookup.require_live_row(
-            ctx, "payment_methods", "PaymentMethod", default_pm, param="default_payment_method"
+        _lookup.require_customer_payment_method(
+            ctx, default_pm, customer["id"], param="default_payment_method"
         )
     needs_pm = (
         collection_method == "charge_automatically"
@@ -1510,11 +1510,10 @@ def apply_update(ctx: seahaven.Ctx, sub_id: str, params: dict[str, Any]) -> dict
             # `""` to None for this parameter.
             sets["default_payment_method"] = None
         else:
-            _lookup.require_live_row(
+            _lookup.require_customer_payment_method(
                 ctx,
-                "payment_methods",
-                "PaymentMethod",
                 params["default_payment_method"],
+                row["customer"],
                 param="default_payment_method",
             )
             sets["default_payment_method"] = params["default_payment_method"]

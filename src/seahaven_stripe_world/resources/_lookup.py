@@ -19,7 +19,7 @@ from typing import Any
 import seahaven
 
 from seahaven_stripe_world import _json
-from seahaven_stripe_world.stripe_errors import resource_missing
+from seahaven_stripe_world.stripe_errors import invalid_request, resource_missing
 
 __all__ = ["merge_json_map", "require_live_row", "require_row", "subject"]
 
@@ -68,6 +68,23 @@ def require_live_row(
     row = require_row(ctx, table, object_name, id, param=param, status=status)
     if row.get("deleted") == 1:
         raise resource_missing(object_name, id, param=param, status=status)
+    return row
+
+
+def require_customer_payment_method(
+    ctx: seahaven.Ctx, pm_id: str, customer_id: str | None, *, param: str
+) -> dict[str, Any]:
+    """A payment method set as a default must be attached to that customer: Stripe refuses
+    another customer's (or an unattached) method on `invoice_settings.default_payment_method`
+    and on a subscription's or invoice's `default_payment_method`. No cassette records the
+    wording; this is Stripe's documented message."""
+    row = require_live_row(ctx, "payment_methods", "PaymentMethod", pm_id, param=param)
+    if customer_id is None or row["customer"] != customer_id:
+        raise invalid_request(
+            f"The customer does not have a payment method with the ID {pm_id}. The payment "
+            "method must be attached to the customer.",
+            param=param,
+        )
     return row
 
 
