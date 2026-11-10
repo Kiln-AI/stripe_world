@@ -91,6 +91,39 @@ def test_the_recipe_still_makes_the_committed_big_co_bytes(
     assert committed.description == generate.DESCRIPTIONS["big_co"]
 
 
+def test_ensure_rebuilds_a_stale_state_file(
+    generate: Any, world: seahaven.World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A state file left over from an earlier recipe (its hash is not the sidecar's) is rebuilt,
+    read-only as it was, not kept; one that matches the sidecar is left alone. The build is
+    stubbed with the committed bytes: what is tested is `ensure`'s decision, not the replay."""
+    good = world.fixtures_dir / "big_co" / "state.sqlite"
+    elsewhere = copy.copy(world)
+    elsewhere.fixtures_dir = tmp_path / "fixtures"
+    target = elsewhere.fixtures_dir / "big_co"
+    target.mkdir(parents=True)
+    shutil.copyfile(world.fixtures_dir / "big_co" / "fixture.yaml", target / "fixture.yaml")
+    (target / "state.sqlite").write_bytes(b"an earlier recipe's bytes")
+    (target / "state.sqlite").chmod(0o444)
+    builds: list[str] = []
+
+    def stub_build(fixture_id: str, *, world: seahaven.World) -> Any:
+        builds.append(fixture_id)
+        out = world.fixtures_dir / fixture_id
+        out.mkdir(parents=True)
+        shutil.copyfile(good, out / "state.sqlite")
+        return type("Frozen", (), {"state_path": out / "state.sqlite"})()
+
+    monkeypatch.setattr(generate, "build", stub_build)
+
+    state = generate.ensure("big_co", world=elsewhere)
+
+    assert builds == ["big_co"]
+    assert _sha256(state) == generate.recorded_sha256(target)
+    assert generate.ensure("big_co", world=elsewhere) == state
+    assert builds == ["big_co"]  # matching: left alone
+
+
 def test_the_recipe_defaults_to_this_packages_world(generate: Any, world: seahaven.World) -> None:
     """No `world=` means this package's, imported by name when a build asks for it.
 

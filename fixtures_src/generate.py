@@ -152,7 +152,7 @@ def _package_world() -> seahaven.World:
 
 # Fixtures whose `state.sqlite` is not committed (stripe-bench decision D-017): only the small
 # `fixture.yaml` sidecar is, and its `file_sha256` is the content hash a rebuild must reproduce.
-# `ensure` rebuilds a missing state file and checks it against that hash.
+# `ensure` rebuilds a missing or stale state file and checks it against that hash.
 UNCOMMITTED_STATE = ("big_co",)
 
 
@@ -166,18 +166,20 @@ def recorded_sha256(fixture_dir: Path) -> str:
 
 
 def ensure(fixture_id: str, *, world: seahaven.World | None = None) -> Path:
-    """Make sure `fixtures/<id>/state.sqlite` exists, rebuilding it when it does not.
+    """Make sure `fixtures/<id>/state.sqlite` exists and is the committed build, rebuilding it
+    when it is missing or stale.
 
-    The rebuild runs into a scratch directory; its state file must hash to the
-    committed sidecar's `file_sha256`, or nothing is written and this raises. The
-    sidecar itself is never rewritten, so an ensure leaves git clean.
+    A state file whose sha256 is the committed sidecar's `file_sha256` is kept. Any other --
+    missing, or left over from an earlier commit's recipe -- is rebuilt into a scratch directory;
+    the rebuild must hash to `file_sha256`, or nothing is written and this raises (a stale file
+    is left as it was). The sidecar itself is never rewritten, so an ensure leaves git clean.
     """
     into = world if world is not None else _package_world()
     fixture_dir = into.fixtures_dir / fixture_id
     state = fixture_dir / "state.sqlite"
-    if state.exists():
-        return state
     want = recorded_sha256(fixture_dir)
+    if state.exists() and hashlib.sha256(state.read_bytes()).hexdigest() == want:
+        return state
     with tempfile.TemporaryDirectory() as scratch:
         elsewhere = copy.copy(into)
         elsewhere.fixtures_dir = Path(scratch)
@@ -189,6 +191,8 @@ def ensure(fixture_id: str, *, world: seahaven.World | None = None) -> Path:
                 " Regenerate it in full (rm -rf fixtures/<id> && generate.py <id>) and commit"
                 " the new fixture.yaml."
             )
+        # A stale file is read-only (as this writes it): replace it, never write through it.
+        state.unlink(missing_ok=True)
         shutil.copyfile(frozen.state_path, state)
         state.chmod(0o444)
     return state
@@ -206,7 +210,8 @@ def main(argv: list[str], *, world: seahaven.World | None = None) -> int:
     fixture's directory under `fixtures/` first.
 
     `--ensure <id> ...` instead restores a fixture whose state file is not
-    committed (`UNCOMMITTED_STATE`), checked against its committed hash.
+    committed (`UNCOMMITTED_STATE`), checked against its committed hash; a
+    stale state file (one that does not hash to it) is rebuilt too.
     """
     if argv[:1] == ["--ensure"]:
         for fixture_id in argv[1:] or list(UNCOMMITTED_STATE):
