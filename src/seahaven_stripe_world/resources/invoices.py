@@ -32,7 +32,7 @@ from typing import Any
 import seahaven
 
 from seahaven_stripe_world import _json, _time
-from seahaven_stripe_world.billing import invoicing
+from seahaven_stripe_world.billing import invoicing, subscription_lifecycle
 from seahaven_stripe_world.dispatch.params import Param, ParamSpec
 from seahaven_stripe_world.dispatch.resource import (
     ListFilter,
@@ -42,7 +42,7 @@ from seahaven_stripe_world.dispatch.resource import (
 from seahaven_stripe_world.dispatch.response import ApiResponse, Request
 from seahaven_stripe_world.resources import _lookup, customers
 from seahaven_stripe_world.serialize.fields import OMIT, FieldMap, presence_sets, serializer_for
-from seahaven_stripe_world.stripe_errors import invalid_request
+from seahaven_stripe_world.stripe_errors import invalid_request, resource_missing
 
 __all__ = [
     "FIELDS",
@@ -87,6 +87,29 @@ _PERIOD = Param(
 
 _TAX_RATES = Param(name="tax_rates", kind="array", item=Param(name="", kind="id", id_prefixes=TXR))
 
+#: Q-71/Q-17g: the invoice-level parameter is `default_tax_rates` (spec3 `PostInvoices`,
+#: `PostInvoicesInvoice`); `tax_rates` is a line parameter only, so on the invoice it is
+#: Stripe's unknown-parameter refusal.
+_DEFAULT_TAX_RATES = Param(
+    name="default_tax_rates", kind="array", item=Param(name="", kind="id", id_prefixes=TXR)
+)
+
+#: Q-17h: an entry names one of `coupon`, `discount` (one the customer already carries) or
+#: `promotion_code` (spec3 `discounts`); `_resolve_invoice_discounts` reads them.
+_DISCOUNTS = Param(
+    name="discounts",
+    kind="array",
+    item=Param(
+        name="",
+        kind="object",
+        shape=(
+            Param(name="coupon", kind="string", max_length=5_000),
+            Param(name="discount", kind="string", max_length=5_000),
+            Param(name="promotion_code", kind="id", id_prefixes=("promo_",)),
+        ),
+    ),
+)
+
 _EDITABLE_LINE = (
     Param(name="amount", kind="integer"),
     Param(name="description", kind="string", max_length=5_000),
@@ -109,8 +132,9 @@ INVOICE_CREATE = ParamSpec(
         Param(name="customer", kind="id", id_prefixes=CUS, required=True),
         Param(name="days_until_due", kind="integer", minimum=1, maximum=365),
         Param(name="default_payment_method", kind="id", id_prefixes=PM),
-        _TAX_RATES,
+        _DEFAULT_TAX_RATES,
         Param(name="description", kind="string", max_length=5_000, unset_with_empty_string=True),
+        _DISCOUNTS,
         Param(name="due_date", kind="timestamp"),
         Param(name="footer", kind="string", max_length=5_000, unset_with_empty_string=True),
         Param(
@@ -119,6 +143,8 @@ INVOICE_CREATE = ParamSpec(
             choices=("include", "exclude"),
         ),
         Param(name="statement_descriptor", kind="string", max_length=22),
+        # Q-54: "The ID of the subscription to invoice, if any" (spec3).
+        Param(name="subscription", kind="id", id_prefixes=("sub_",)),
     ),
     metadata=True,
 )
@@ -137,8 +163,9 @@ INVOICE_UPDATE = ParamSpec(
         Param(
             name="default_payment_method", kind="id", id_prefixes=PM, unset_with_empty_string=True
         ),
-        _TAX_RATES,
+        _DEFAULT_TAX_RATES,
         Param(name="description", kind="string", max_length=5_000, unset_with_empty_string=True),
+        _DISCOUNTS,
         Param(name="due_date", kind="timestamp"),
         Param(name="footer", kind="string", max_length=5_000, unset_with_empty_string=True),
         Param(name="statement_descriptor", kind="string", max_length=22),
@@ -554,6 +581,21 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
         _lookup.require_customer_payment_method(
             ctx, params["default_payment_method"], customer["id"], param="default_payment_method"
         )
+    subscription_id = params.get("subscription")
+    if subscription_id is not None:
+        subscription = _lookup.require_row(
+            ctx, "subscriptions", "subscription", subscription_id, param="subscription", status=400
+        )
+        if subscription["customer"] != customer["id"]:
+            # UNVERIFIED wording: the invoice and its subscription share a customer.
+            raise invalid_request(
+                f"The subscription {subscription_id} does not belong to customer {customer['id']}.",
+                param="subscription",
+            )
+    tax_rate_ids = list(params.get("default_tax_rates", ()))
+    # An unknown or deleted rate refuses here, not at the first rebuild (Q-71).
+    subscription_lifecycle._tax_specs(ctx, tax_rate_ids)
+    discounts = _resolve_invoice_discounts(ctx, params.get("discounts"), customer["id"], [])
     auto_advance = params.get("auto_advance", False)
     extra_columns: dict[str, Any] = {
         "description": params.get("description"),
@@ -561,6 +603,9 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
         "statement_descriptor": params.get("statement_descriptor"),
         "default_payment_method": params.get("default_payment_method"),
     }
+    if req.metadata is not None:
+        # Q-42: create stores `metadata` like every other create (spec3 `PostInvoices`).
+        extra_columns["metadata"] = _json.dumps(dict(req.metadata.apply({})))
     if due_date is not None:
         # An absolute due date lands verbatim (the days detour would round);
         # omitted otherwise, so the days-derived value survives.
@@ -572,22 +617,117 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
         collection_method=collection_method,
         billing_reason="manual",
         totals=invoicing.compute_totals([], currency=currency),
-        subscription_id=None,
+        # Q-54: the invoice names its subscription (`parent.subscription_details`) and its
+        # `include` sweep takes only that subscription's pending items; the plan's own lines
+        # stay the subscription's cycle invoice's (spec3: "The subscription's billing cycle
+        # and regular subscription events won't be affected").
+        subscription_id=subscription_id,
         auto_advance=auto_advance,
         days_until_due=days_until_due,
         period_start=ctx.clock.iso(),
         period_end=ctx.clock.iso(),
-        tax_rate_ids=params.get("default_tax_rates", ()),
+        tax_rate_ids=tax_rate_ids,
+        discounts=discounts,
         # The sweep and the field set land inside the one create, so the
         # emitted `invoice.created` snapshot is the object as answered.
         sweep=params.get("pending_invoice_items_behavior") == "include",
         extra_columns=extra_columns,
     )
+    if any(d.get("invoice", "") is None for d in discounts):
+        # The minted discounts name the invoice they were applied to, now that it exists.
+        stamped = [
+            d if d.get("invoice", "") is not None else {**d, "invoice": row["id"]}
+            for d in discounts
+        ]
+        ctx.db.execute(
+            "UPDATE invoices SET discounts = ? WHERE id = ?", _json.dumps(stamped), row["id"]
+        )
+        row = _re_read(ctx, row["id"])
     return serialize(ctx, row)
 
 
 def _re_read(ctx: seahaven.Ctx, invoice_id: str) -> dict[str, Any]:
     return _lookup.require_row(ctx, "invoices", "invoice", invoice_id, param="invoice")
+
+
+def _resolve_invoice_discounts(
+    ctx: seahaven.Ctx,
+    entries: list[dict[str, Any]] | None,
+    customer_id: str,
+    current: list[Any],
+    *,
+    invoice_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """Q-17h: an invoice's `discounts[]` -> its stored discount objects, the list replaced.
+
+    A `coupon` or `promotion_code` entry mints a discount applied to this invoice, one
+    redemption (the subscription path's `_mint_discount` and its refusals); its stored object
+    names the invoice (spec3 `discount.invoice`: "The invoice that the discount's coupon was
+    applied to, if it was applied directly to a particular invoice"), filled in by `create`
+    once the id exists. An entry the invoice already carries keeps its discount uncounted. A
+    `discount` entry reuses one already attached to the customer — one of its subscriptions'
+    or invoices' — keeping its id (docs: "Redeemed discounts must already be attached to the
+    customer or subscription"). Unprobed throughout."""
+    if not entries:
+        return []
+    now = ctx.clock.iso()
+    unclaimed = [d for d in current if isinstance(d, dict)]
+    out: list[dict[str, Any]] = []
+    for index, entry in enumerate(entries):
+        if entry.get("discount") is not None:
+            if entry.get("coupon") is not None or entry.get("promotion_code") is not None:
+                raise invalid_request(
+                    "You may only specify one of these parameters: coupon, discount, "
+                    "promotion_code.",
+                    param=f"discounts[{index}]",
+                )
+            out.append(_attached_discount(ctx, entry["discount"], customer_id, index))
+            continue
+        coupon, promo = subscription_lifecycle._entry_source(
+            ctx, entry, index, customer_id=customer_id, updating=False
+        )
+        kept = next(
+            (
+                d
+                for d in unclaimed
+                if (
+                    d.get("promotion_code") == promo["id"]
+                    if promo is not None
+                    else subscription_lifecycle._coupon_of(d) == coupon["id"]
+                    and not d.get("promotion_code")
+                )
+            ),
+            None,
+        )
+        if kept is not None:
+            unclaimed.remove(kept)
+            out.append(kept)
+            continue
+        stored = subscription_lifecycle._discount_object(
+            subscription_lifecycle._mint_discount(ctx, coupon, now, promotion_code=promo)
+        )
+        stored["invoice"] = invoice_id
+        out.append(stored)
+    return out
+
+
+def _attached_discount(
+    ctx: seahaven.Ctx, discount_id: str, customer_id: str, index: int
+) -> dict[str, Any]:
+    for table in ("subscriptions", "invoices"):
+        row = ctx.db.one(
+            f"SELECT d.value AS stored FROM {table} AS t, json_each(t.discounts) AS d"
+            " WHERE t.customer = ? AND json_extract(d.value, '$.id') = ? LIMIT 1",
+            customer_id,
+            discount_id,
+        )
+        if row is not None:
+            stored = _json.loads(row["stored"])
+            if isinstance(stored, dict):
+                return stored
+    raise resource_missing(
+        "discount", discount_id, param=f"discounts[{index}][discount]", status=400
+    )
 
 
 def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
@@ -637,11 +777,29 @@ def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
                 f"UPDATE invoices SET {column} = ? WHERE id = ?", params[column], row["id"]
             )
     if "default_tax_rates" in params:
+        subscription_lifecycle._tax_specs(ctx, list(params["default_tax_rates"]))
         ctx.db.execute(
             "UPDATE invoices SET default_tax_rates = ? WHERE id = ?",
             _json.dumps(list(params["default_tax_rates"])),
             row["id"],
         )
+    if "discounts" in params:
+        ctx.db.execute(
+            "UPDATE invoices SET discounts = ? WHERE id = ?",
+            _json.dumps(
+                _resolve_invoice_discounts(
+                    ctx,
+                    params["discounts"],
+                    row["customer"],
+                    invoicing._load_list(row["discounts"]),
+                    invoice_id=row["id"],
+                )
+            ),
+            row["id"],
+        )
+    if "default_tax_rates" in params or "discounts" in params:
+        # The draft's totals follow its new rates and discounts (Q-71, Q-17h).
+        invoicing.rebuild_invoice_lines(ctx, row["id"])
     if "auto_advance" in params:
         ctx.db.execute(
             "UPDATE invoices SET auto_advance = ? WHERE id = ?",

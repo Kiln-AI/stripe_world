@@ -23,10 +23,11 @@ Scope cuts, all declared in `allowed_differences.py`'s structural section:
 `billing_cycle_anchor` (the future-anchor stub invoice is flexible-mode
 proration arithmetic, conformance scenario 1's), `billing_mode`,
 `billing_schedules`, `billing_cycle_anchor_config`, `add_invoice_items`,
-`backdate_start_date`, `off_session`, `automatic_tax`, Connect fields,
-`pending_invoice_item_interval`, the item-level `discounts`/`price_data`,
+`backdate_start_date`, Connect fields, the item-level `discounts`/`price_data`,
 the legacy `/v1/customers/{customer}/subscriptions*` aliases, `/migrate`
-and the discount sub-routes.
+and the discount sub-routes. `off_session`, `automatic_tax` and
+`pending_invoice_item_interval` are accepted (D-025, Q-17a/b/c; see
+`_accepted_extras`), and `discounts[]` takes `promotion_code` (Q-18).
 """
 
 from collections.abc import Mapping
@@ -41,6 +42,7 @@ from seahaven_stripe_world.dispatch.resource import ResourceSpec, register
 from seahaven_stripe_world.dispatch.response import Request
 from seahaven_stripe_world.resources import _lookup
 from seahaven_stripe_world.serialize.fields import FieldMap, presence_sets, serializer_for
+from seahaven_stripe_world.stripe_errors import stripe_tax_not_set_up
 
 __all__ = [
     "FIELDS",
@@ -115,10 +117,54 @@ _DISCOUNTS = Param(
         name="",
         kind="object",
         # Coupon ids are caller-suppliable and unprefixed (Phase 7), so this
-        # is a string the lifecycle resolves, not a prefix-checked id.
-        shape=(Param(name="coupon", kind="string", max_length=5_000, required=True),),
+        # is a string the lifecycle resolves, not a prefix-checked id. An entry
+        # names one of the three (Q-18: `promotion_code` redeems a code;
+        # `discount` keeps one the subscription already carries).
+        shape=(
+            Param(name="coupon", kind="string", max_length=5_000),
+            Param(name="discount", kind="string", max_length=5_000),
+            Param(name="promotion_code", kind="id", id_prefixes=("promo_",)),
+        ),
     ),
 )
+
+#: Q-17a: accepted so `enabled: false` is a no-op; `enabled: true` answers the account's
+#: Stripe Tax refusal (`stripe_errors.stripe_tax_not_set_up`), as on an account without Tax.
+AUTOMATIC_TAX = Param(
+    name="automatic_tax",
+    kind="object",
+    shape=(
+        Param(name="enabled", kind="boolean", required=True),
+        Param(
+            name="liability",
+            kind="object",
+            shape=(
+                Param(name="account", kind="string", max_length=5_000),
+                Param(name="type", kind="literal", choices=("account", "self"), required=True),
+            ),
+        ),
+    ),
+)
+
+#: Q-17c: stored and echoed; it never fires under the frozen clock (Q-06).
+_PENDING_INVOICE_ITEM_INTERVAL = Param(
+    name="pending_invoice_item_interval",
+    kind="object",
+    unset_with_empty_string=True,
+    shape=(
+        Param(
+            name="interval",
+            kind="literal",
+            choices=("day", "month", "week", "year"),
+            required=True,
+        ),
+        Param(name="interval_count", kind="integer", minimum=1),
+    ),
+)
+
+#: Q-17b: accepted and ignored — no fixture card differs on or off session at subscription
+#: payment (the 3DS cards park `requires_action` either way here).
+_OFF_SESSION = Param(name="off_session", kind="boolean")
 
 _TRIAL_SETTINGS = Param(
     name="trial_settings",
@@ -205,6 +251,9 @@ SUB_CREATE = ParamSpec(
         Param(name="trial_from_plan", kind="boolean"),
         Param(name="trial_period_days", kind="integer"),
         _TRIAL_SETTINGS,
+        AUTOMATIC_TAX,
+        _OFF_SESSION,
+        _PENDING_INVOICE_ITEM_INTERVAL,
     ),
     metadata=True,
 )
@@ -272,6 +321,9 @@ SUB_UPDATE = ParamSpec(
         _TRIAL_END,
         Param(name="trial_from_plan", kind="boolean"),
         _TRIAL_SETTINGS,
+        AUTOMATIC_TAX,
+        _OFF_SESSION,
+        _PENDING_INVOICE_ITEM_INTERVAL,
     ),
     metadata=True,
 )
@@ -491,11 +543,29 @@ def serialize(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> dict[str, Any]:
 def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
     """`POST /v1/subscriptions`: the lifecycle's creation flow (the
     hand-written rule — it writes items and invoices and emits)."""
-    params = dict(req.params)
+    params = _accepted_extras(req.params)
     if req.metadata is not None:
         params["metadata"] = dict(req.metadata.apply({}))
     params.setdefault("metadata", {})
     return subscription_lifecycle.create_subscription(ctx, params)
+
+
+def _accepted_extras(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """The params with Q-17's accepted-but-inert families settled: `off_session` is dropped,
+    `automatic_tax` refuses when enabled and is dropped otherwise, and
+    `pending_invoice_item_interval` is canonicalised (`interval_count` defaults to 1)."""
+    params = dict(raw)
+    params.pop("off_session", None)
+    automatic_tax = params.pop("automatic_tax", None)
+    if automatic_tax is not None and automatic_tax.get("enabled"):
+        raise stripe_tax_not_set_up("automatic_tax[enabled]")
+    interval = params.get("pending_invoice_item_interval")
+    if interval is not None:
+        params["pending_invoice_item_interval"] = {
+            "interval": interval["interval"],
+            "interval_count": interval.get("interval_count", 1),
+        }
+    return params
 
 
 def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
@@ -503,7 +573,7 @@ def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
     proration family and `billing_cycle_anchor` drive the Phase 14 side
     effects inside the lifecycle; `payment_behavior` is update-legal
     including `pending_if_incomplete` and consumed here."""
-    params = dict(req.params)
+    params = _accepted_extras(req.params)
     params.pop("payment_behavior", None)
     if req.metadata is not None:
         row = _lookup.require_row(

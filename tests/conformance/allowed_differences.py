@@ -1760,9 +1760,16 @@ ALLOWED_DIFFERENCES: list[AllowedDifference] = [
         "**.amount_paid_off_stripe",
         "The spec marks this field required and the live API omits it from "
         "every recorded body (cassette 13); the spec's property set is the "
-        "authority for shape here, so this world emits the required 0 and the "
-        "pair is declared — the inverse of the usual live-only-echo entry.",
-        predicate=lambda recorded, replayed: recorded is None and replayed == 0,
+        "authority for shape here, so this world emits the required field and the "
+        "pair is declared — the inverse of the usual live-only-echo entry. Its "
+        "value is 0, or the amount an out-of-band pay settled (Q-43: spec3, "
+        'the amount "paid on the invoice outside of Stripe"; cassette 13 step 62\'s 4400).',
+        predicate=lambda recorded, replayed: (
+            recorded is None
+            and isinstance(replayed, int)
+            and not isinstance(replayed, bool)
+            and replayed >= 0
+        ),
     ),
     AllowedDifference(
         "**.error.message",
@@ -2039,14 +2046,14 @@ STRUCTURAL_DIFFERENCES: list[str] = [
     "never stored, as ever), and attach_payment was not recorded this "
     "round. Dispatching either is an honest WorldBug naming the op_id, the "
     "same mid-build honesty every unwired route answers with.",
-    "The invoiceitem create surface is narrowed to `amount`+`currency` "
-    "(plus description/discountable/period/quantity/tax_rates/metadata/ "
-    "invoice): `price_data`, `pricing`, `discounts`, `tax_code`, "
-    "`tax_behavior`, `unit_amount_decimal`, `quantity_decimal`, "
-    "`subscription` and `customer_account` are cut at the parameter layer "
-    "(cassette 13 records the amount+currency mechanism, whose one-off "
-    "price mint is reproduced). The invoice create/update surface likewise "
-    "cuts the Connect/shipping/rendering/custom-fields/`from_invoice`/"
+    "The invoiceitem create surface prices an item by `amount` or a "
+    "whole-unit `unit_amount_decimal` (with `currency`), `pricing.price` or "
+    "`price_data`, and takes `subscription` (D-025); `discounts`, "
+    "`tax_code`, `tax_behavior`, `quantity_decimal` and `customer_account` "
+    "are cut at the parameter layer (cassette 13 records the amount+currency "
+    "mechanism, whose one-off price mint is reproduced). The invoice "
+    "create/update surface likewise cuts the Connect/shipping/rendering/"
+    "custom-fields/`from_invoice`/`automatic_tax`/"
     "`automatically_finalizes_at`-parameter family, and `/pay` cuts "
     "`mandate`/`off_session`/`source`/`payment_method` — this world's pay "
     "resolves the recorded default-method chain (subscription default, "

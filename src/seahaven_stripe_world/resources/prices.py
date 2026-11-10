@@ -13,6 +13,7 @@ appears in a recorded response body at the pinned version.
 """
 
 from collections.abc import Mapping
+from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any
 
 import seahaven
@@ -262,6 +263,20 @@ def _canonical_custom_unit_amount(custom: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _whole_cents(decimal_text: str) -> int | None:
+    """`unit_amount` for a price given only `unit_amount_decimal`: the integer when the decimal
+    is a whole number of minor units, else None (Q-45: spec3 `price.unit_amount`, "The unit
+    amount in cents ... to be charged, represented as a whole integer if possible"; cassette
+    07 step 19's `123.45` keeps `unit_amount: null`)."""
+    try:
+        value = Decimal(decimal_text)
+    except InvalidOperation:
+        return None
+    if not value.is_finite() or value != value.to_integral_value():
+        return None
+    return int(value)
+
+
 def _price_columns(
     ctx: seahaven.Ctx,
     params: dict[str, Any],
@@ -303,6 +318,8 @@ def _price_columns(
             )
         if unit_amount is not None:
             unit_amount_decimal = str(unit_amount)
+        elif unit_amount_decimal is not None:
+            unit_amount = _whole_cents(unit_amount_decimal)
     price_created = ctx.clock.iso()
     cols: dict[str, Any] = {
         "id": _ids.stripe_id(ctx, "price_", timestamp=price_created),

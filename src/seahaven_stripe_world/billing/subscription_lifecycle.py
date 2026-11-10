@@ -30,7 +30,12 @@ from seahaven_stripe_world.billing._money import round_half_up
 from seahaven_stripe_world.billing.invoicing import DiscountSpec, TaxRateSpec
 from seahaven_stripe_world.resources import _lookup, coupons, customers, events, payment_intents
 from seahaven_stripe_world.serialize.fields import instance_livemode
-from seahaven_stripe_world.stripe_errors import StripeApiError, invalid_request, resource_missing
+from seahaven_stripe_world.stripe_errors import (
+    StripeApiError,
+    invalid_request,
+    missing_parameter,
+    resource_missing,
+)
 
 __all__ = [
     "TERMINAL_STATUSES",
@@ -257,7 +262,11 @@ def _refuse_no_payment_method() -> None:
 
 
 def _resolve_discounts(
-    ctx: seahaven.Ctx, discounts_param: list[dict[str, str]], *, park_once: bool = False
+    ctx: seahaven.Ctx,
+    discounts_param: list[dict[str, str]],
+    *,
+    customer_id: str | None = None,
+    park_once: bool = False,
 ) -> tuple[list[DiscountSpec], list[dict[str, Any]]]:
     """The `discounts[]` parameter -> (invoice-scope specs, persisted
     subscription-level discount objects).
@@ -279,8 +288,15 @@ def _resolve_discounts(
     specs: list[DiscountSpec] = []
     persisted: list[dict[str, Any]] = []
     for index, entry in enumerate(discounts_param):
-        coupon = _entry_coupon(ctx, entry, index)
-        spec = _mint_discount(ctx, coupon, now)
+        if entry.get("discount") is not None:
+            # A create carries no discount yet: a redeemed discount must already be attached
+            # to the subscription being changed (docs, "Stackable coupons": "Redeemed
+            # discounts must already be attached to the customer or subscription").
+            raise resource_missing(
+                "discount", entry["discount"], param=f"discounts[{index}][discount]", status=400
+            )
+        coupon, promo = _entry_source(ctx, entry, index, customer_id=customer_id, updating=False)
+        spec = _mint_discount(ctx, coupon, now, promotion_code=promo)
         specs.append(spec)
         if coupon["duration"] != "once" or park_once:
             persisted.append(_discount_object(spec))
@@ -311,18 +327,44 @@ def _updated_discounts(
     ]
     updated: list[dict[str, Any]] = []
     for index, entry in enumerate(discounts_param):
-        coupon = _entry_coupon(ctx, entry, index)
-        kept = _claim_carried(unclaimed, coupon["id"])
+        if entry.get("discount") is not None:
+            # Q-18's sibling: keep a discount the subscription carries by its id.
+            kept = _claim_carried(unclaimed, lambda d, want=entry["discount"]: d.get("id") == want)
+            if kept is None:
+                raise resource_missing(
+                    "discount", entry["discount"], param=f"discounts[{index}][discount]", status=400
+                )
+            updated.append(kept)
+            continue
+        if entry.get("promotion_code") is not None and entry.get("coupon") is None:
+            # A code the subscription already redeemed keeps its discount uncounted and
+            # unchecked, even once the code is used up (as a re-sent coupon does).
+            kept = _claim_carried(
+                unclaimed, lambda d, want=entry["promotion_code"]: d.get("promotion_code") == want
+            )
+            if kept is not None:
+                updated.append(kept)
+                continue
+        coupon, promo = _entry_source(ctx, entry, index, customer_id=row["customer"], updating=True)
+        if promo is not None:
+            kept = None
+        else:
+            kept = _claim_carried(
+                unclaimed,
+                lambda d, want=coupon["id"]: _coupon_of(d) == want and not d.get("promotion_code"),
+            )
         updated.append(
-            kept if kept is not None else _discount_object(_mint_discount(ctx, coupon, now))
+            kept
+            if kept is not None
+            else _discount_object(_mint_discount(ctx, coupon, now, promotion_code=promo))
         )
     return updated
 
 
-def _claim_carried(unclaimed: list[Any], coupon_id: str) -> dict[str, Any] | None:
-    """Take the first of `unclaimed` minted from `coupon_id` off the list."""
+def _claim_carried(unclaimed: list[Any], matches: Any) -> dict[str, Any] | None:
+    """Take the first of `unclaimed` that `matches` off the list."""
     for position, discount in enumerate(unclaimed):
-        if _coupon_of(discount) == coupon_id:
+        if isinstance(discount, dict) and matches(discount):
             return unclaimed.pop(position)
     return None
 
@@ -332,6 +374,94 @@ def _entry_coupon(ctx: seahaven.Ctx, entry: Mapping[str, str], index: int) -> di
     return _lookup.require_live_row(
         ctx, "coupons", "coupon", entry["coupon"], param=f"discounts[{index}][coupon]"
     )
+
+
+def _entry_source(
+    ctx: seahaven.Ctx,
+    entry: Mapping[str, str],
+    index: int,
+    *,
+    customer_id: str | None,
+    updating: bool,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """The coupon a `discounts[index]` entry redeems, and the promotion code it came through.
+
+    An entry names exactly one of `coupon` or `promotion_code` (a `discount` entry is the
+    caller's to handle). A promotion code redeems its coupon after the code's own checks
+    (`refuse_unredeemable_promotion_code`)."""
+    named = [key for key in ("coupon", "promotion_code") if entry.get(key) is not None]
+    if len(named) > 1:
+        # Stripe's mutually-exclusive wording (the coupon create's probed spelling).
+        raise invalid_request(
+            "You may only specify one of these parameters: coupon, promotion_code.",
+            param=f"discounts[{index}]",
+        )
+    if not named:
+        raise missing_parameter(f"discounts[{index}][coupon]")
+    if named[0] == "coupon":
+        return _entry_coupon(ctx, entry, index), None
+    param = f"discounts[{index}][promotion_code]"
+    promo = _lookup.require_row(
+        ctx, "promotion_codes", "promotion code", entry["promotion_code"], param=param, status=400
+    )
+    refuse_unredeemable_promotion_code(
+        ctx, promo, customer_id=customer_id, updating=updating, param=param
+    )
+    coupon = _lookup.require_live_row(ctx, "coupons", "coupon", promo["coupon"], param=param)
+    return coupon, promo
+
+
+def refuse_unredeemable_promotion_code(
+    ctx: seahaven.Ctx,
+    promo: Mapping[str, Any],
+    *,
+    customer_id: str | None,
+    updating: bool,
+    param: str,
+) -> None:
+    """Q-18: the documented redemption checks of a promotion code
+    (https://docs.stripe.com/billing/subscriptions/coupons#promotion-codes): it must be active
+    and not past `expires_at` or its `max_redemptions`; a customer-restricted code redeems
+    only for that customer; a `first_time_transaction` code only for a customer with no
+    PaymentIntent, charge or subscription yet; and a code with an amount restriction never on a
+    subscription update. `minimum_amount` itself is not checked on a create (the docs check it
+    against the initial payment, which is not computed yet here). Every message is UNVERIFIED
+    (no recording), worded on the coupon refusals' probed pattern."""
+    code = promo["code"]
+    now = ctx.clock.iso()
+    if not promo["active"]:
+        raise invalid_request(
+            f"Promotion code {code} is inactive and cannot be applied.", param=param
+        )
+    if promo["expires_at"] is not None and promo["expires_at"] <= now:
+        raise invalid_request(
+            f"Promotion code {code} is expired and cannot be applied.", param=param
+        )
+    if promo["max_redemptions"] is not None and promo["times_redeemed"] >= promo["max_redemptions"]:
+        raise invalid_request(
+            f"Promotion code {code} is used up and cannot be applied.", param=param
+        )
+    if promo["customer"] is not None and promo["customer"] != customer_id:
+        raise invalid_request(
+            f"Promotion code {code} cannot be redeemed by this customer.", param=param
+        )
+    restrictions = _load_dict(promo["restrictions"])
+    if restrictions.get("first_time_transaction") and any(
+        ctx.db.one(f"SELECT 1 FROM {table} WHERE customer = ? LIMIT 1", customer_id)
+        for table in ("payment_intents", "charges", "subscriptions")
+    ):
+        raise invalid_request(
+            f"Promotion code {code} is only valid for a customer's first transaction.",
+            param=param,
+        )
+    if updating and (
+        restrictions.get("minimum_amount") is not None or restrictions.get("currency_options")
+    ):
+        raise invalid_request(
+            f"Promotion code {code} has an amount restriction and cannot be applied "
+            "when updating a subscription.",
+            param=param,
+        )
 
 
 def _coupon_of(discount: object) -> str | None:
@@ -344,7 +474,13 @@ def _coupon_of(discount: object) -> str | None:
     return None if coupon_id is None else str(coupon_id)
 
 
-def _mint_discount(ctx: seahaven.Ctx, coupon: Mapping[str, Any], now: str) -> DiscountSpec:
+def _mint_discount(
+    ctx: seahaven.Ctx,
+    coupon: Mapping[str, Any],
+    now: str,
+    *,
+    promotion_code: Mapping[str, Any] | None = None,
+) -> DiscountSpec:
     """A new discount from `coupon` starting `now`, which is one redemption
     of it (`coupons.redeem`), refused first when the coupon is no longer
     valid. A `repeating` discount ends `duration_in_months` calendar months
@@ -353,6 +489,16 @@ def _mint_discount(ctx: seahaven.Ctx, coupon: Mapping[str, Any], now: str) -> Di
     https://github.com/Kiln-AI/stripe_world/issues/13)."""
     _refuse_unredeemable(coupon, now)
     coupons.redeem(ctx, coupon["id"])
+    if promotion_code is not None:
+        # The code counts the redemption too; at its cap it goes permanently inactive (docs,
+        # "if a promotion code reaches its `max_redemptions` ... it becomes permanently
+        # inactive").
+        ctx.db.execute(
+            "UPDATE promotion_codes SET times_redeemed = times_redeemed + 1,"
+            " active = CASE WHEN max_redemptions IS NOT NULL"
+            " AND times_redeemed + 1 >= max_redemptions THEN 0 ELSE active END WHERE id = ?",
+            promotion_code["id"],
+        )
     end = (
         invoicing.add_interval(now, interval="month", interval_count=coupon["duration_in_months"])
         if coupon["duration"] == "repeating"
@@ -365,6 +511,7 @@ def _mint_discount(ctx: seahaven.Ctx, coupon: Mapping[str, Any], now: str) -> Di
         percent_off=Fraction(coupon["percent_off"]) if coupon["percent_off"] else None,
         start=now,
         end=end,
+        promotion_code=None if promotion_code is None else promotion_code["id"],
     )
 
 
@@ -392,13 +539,18 @@ def _discount_object(spec: DiscountSpec) -> dict[str, Any]:
     """The inline discount a subscription or invoice stores (`data_model.md`
     §6 — no discounts table; emitted as its `di_` id), its window in Unix
     seconds as JSON holds instants (§10): `end` null for `once`/`forever`."""
-    return {
+    stored: dict[str, Any] = {
         "id": spec.discount_id,
         "object": "discount",
         "source": {"type": "coupon", "coupon": spec.coupon_id},
         "start": _time.to_unix(spec.start),
         "end": None if spec.end is None else _time.to_unix(spec.end),
     }
+    if spec.promotion_code is not None:
+        # Only a code-redeemed discount carries the key, so stored coupon discounts keep
+        # their bytes (Q-18).
+        stored["promotion_code"] = spec.promotion_code
+    return stored
 
 
 def _tax_specs(ctx: seahaven.Ctx, tax_rate_ids: Sequence[str]) -> list[TaxRateSpec]:
@@ -514,6 +666,7 @@ def create_subscription(ctx: seahaven.Ctx, params: dict[str, Any]) -> dict[str, 
     discount_specs, persisted_discounts = _resolve_discounts(
         ctx,
         params.get("discounts", []),
+        customer_id=customer["id"],
         park_once=trial_end is not None and not trial_bills_items,
     )
     tax_specs = _tax_specs(ctx, params.get("default_tax_rates", []))
@@ -563,6 +716,11 @@ def create_subscription(ctx: seahaven.Ctx, params: dict[str, Any]) -> dict[str, 
         "start_date": now,
         "status": "active",
         "trial_settings": _json.dumps(_canonical_trial_settings(params.get("trial_settings"))),
+        "pending_invoice_item_interval": (
+            None
+            if params.get("pending_invoice_item_interval") is None
+            else _json.dumps(params["pending_invoice_item_interval"])
+        ),
         "trial_end": trial_end,
         # both-or-neither, per the DDL's CHECK: a trial's start is now
         "trial_start": now if trial_end is not None else None,
@@ -920,6 +1078,7 @@ def _persisted_discount_specs(ctx: seahaven.Ctx, sub_row: Mapping[str, Any]) -> 
                 percent_off=Fraction(coupon["percent_off"]) if coupon["percent_off"] else None,
                 start=_time.from_unix(int(discount["start"])),
                 end=None if end is None else _time.from_unix(int(end)),
+                promotion_code=discount.get("promotion_code"),
             )
         )
     return specs
@@ -1506,6 +1665,9 @@ def apply_update(ctx: seahaven.Ctx, sub_id: str, params: dict[str, Any]) -> dict
         sets["metadata"] = _json.dumps(dict(params["metadata"] or {}))
     if "description" in params:
         sets["description"] = params["description"]
+    if "pending_invoice_item_interval" in params:
+        interval = params["pending_invoice_item_interval"]
+        sets["pending_invoice_item_interval"] = None if interval is None else _json.dumps(interval)
     if "default_payment_method" in params:
         if params["default_payment_method"] is None:
             # Recorded (Phase 12 CR probe): the empty string clears the
@@ -2077,8 +2239,15 @@ def emit_proration_side_effects(
         billing_reason="subscription_update",
         # No subscription coupon applies here, to swept items either (as
         # before the sweep was tag-aware; declared in allowed_differences.py).
+        # The subscription's `default_tax_rates` do apply, as on every other
+        # invoice it mints (Q-41: https://docs.stripe.com/billing/taxes/tax-rates
+        # — a subscription's default rates tax its invoices; unrecorded for
+        # the proration invoice, whose cassette-01 customer is untaxed).
         totals=invoicing.compute_totals(
-            swept, currency=sub_row["currency"], livemode=instance_livemode(ctx)
+            swept,
+            currency=sub_row["currency"],
+            tax_rates=_persisted_tax_specs(ctx, sub_row),
+            livemode=instance_livemode(ctx),
         ),
         subscription_id=sub_id,
         auto_advance=sub_row["collection_method"] == "send_invoice",
@@ -2087,6 +2256,7 @@ def emit_proration_side_effects(
         # own period start to the update moment.
         period_start=_period_start(ctx, sub_id) or moment,
         period_end=moment,
+        tax_rate_ids=_load_list(sub_row["default_tax_rates"]),
         attach=swept_ids,
     )
     _set_latest_invoice(ctx, sub_id, invoice["id"])

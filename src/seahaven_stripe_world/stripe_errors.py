@@ -34,6 +34,7 @@ __all__ = [
     "invalid_request",
     "missing_parameter",
     "resource_missing",
+    "stripe_tax_not_set_up",
     "unknown_parameter",
 ]
 
@@ -347,3 +348,16 @@ def internal(message: str) -> StripeApiError:
     the constructor exists so the set is exercisable.
     """
     return StripeApiError(500, "api_error", message)
+
+
+def stripe_tax_not_set_up(param: str) -> StripeApiError:
+    """400: a request that turns on Stripe Tax (`automatic_tax[enabled]=true`) on this account,
+    which has no Stripe Tax: the measured B1 product-activation wording for Tax
+    (`spec/products.py`, refusal-matrix.md section A), so the parameter and the `/v1/tax/`
+    operations refuse alike (D-025, Q-17a). Real Stripe's exact wording for the parameter form
+    is UNVERIFIED."""
+    return invalid_request(
+        "Your account is not set up to use Tax. Please visit https://dashboard.stripe.com/tax "
+        "to get started.",
+        param=param,
+    )

@@ -16,9 +16,10 @@ The live body's `invoicing_rules` is a field the pinned spec does not
 declare; omitted like every other undeclared live echo (allow-listed).
 
 Scope cuts, declared in `allowed_differences.py`: the
-`price_data`/`pricing`/`discounts`/`tax_code`/`tax_behavior`/
-`unit_amount_decimal`/`quantity_decimal`/`subscription`/`customer_account`
-parameters (this world creates items by `amount`+`currency` or nothing).
+`discounts`/`tax_code`/`tax_behavior`/`quantity_decimal`/`customer_account`
+parameters. An item is priced by `amount` or `unit_amount_decimal` (with
+`currency`), `pricing.price` or `price_data`, and may be tagged to a
+`subscription` (D-025, Q-17j).
 """
 
 from collections.abc import Mapping, Sequence
@@ -36,7 +37,7 @@ from seahaven_stripe_world.serialize.fields import (
     presence_sets,
     serializer_for,
 )
-from seahaven_stripe_world.stripe_errors import StripeApiError, invalid_request
+from seahaven_stripe_world.stripe_errors import StripeApiError, invalid_request, missing_parameter
 
 if TYPE_CHECKING:
     from seahaven_stripe_world.dispatch.response import Request
@@ -78,15 +79,39 @@ _TAX_RATES = Param(name="tax_rates", kind="array", item=Param(name="", kind="id"
 ITEM_CREATE = ParamSpec(
     op_id="PostInvoiceitems",
     body=(
-        Param(name="amount", kind="integer", required=True),
-        Param(name="currency", kind="currency", required=True),
+        # One of `amount`, `unit_amount_decimal`, `pricing` or `price_data` prices the item
+        # (`_unit_source`); `currency` comes with the first two.
+        Param(name="amount", kind="integer"),
+        Param(name="currency", kind="currency"),
         Param(name="customer", kind="id", id_prefixes=CUS, required=True),
         Param(name="description", kind="string", max_length=5_000),
         Param(name="discountable", kind="boolean"),
         Param(name="invoice", kind="id", id_prefixes=IN),
         _PERIOD,
+        Param(
+            name="price_data",
+            kind="object",
+            shape=(
+                Param(name="currency", kind="currency", required=True),
+                Param(name="product", kind="string", max_length=5_000, required=True),
+                Param(
+                    name="tax_behavior",
+                    kind="literal",
+                    choices=("exclusive", "inclusive", "unspecified"),
+                ),
+                Param(name="unit_amount", kind="integer"),
+                Param(name="unit_amount_decimal", kind="string", max_length=5_000),
+            ),
+        ),
+        Param(
+            name="pricing",
+            kind="object",
+            shape=(Param(name="price", kind="id", id_prefixes=("price_",)),),
+        ),
         Param(name="quantity", kind="integer", minimum=1),
+        Param(name="subscription", kind="id", id_prefixes=("sub_",)),
         _TAX_RATES,
+        Param(name="unit_amount_decimal", kind="string", max_length=5_000),
     ),
     metadata=True,
 )
@@ -340,13 +365,29 @@ def insert_invoice_item(
     tax_rate_ids: Sequence[str] = (),
     quantity: int = 1,
     proration: bool = False,
+    pricing: str | None = None,
+    subscription_id: str | None = None,
 ) -> dict[str, Any]:
-    """Write one invoiceitem row (minting its one-off price) and emit
-    `invoiceitem.created`."""
+    """Write one invoiceitem row (minting its one-off price unless `pricing` already names
+    one) and emit `invoiceitem.created`. `subscription_id` tags the item to that
+    subscription (its stored and wire `parent`), so only that subscription's invoices sweep
+    it (`invoicing.subscription_pending_items`)."""
     now = ctx.clock.iso()
     item_id = _ids.stripe_id(ctx, "ii_", timestamp=now)
-    pricing = _pricing_body(
-        ctx, amount=amount, currency=currency, name=description or "One-time item"
+    if pricing is None:
+        pricing = _pricing_body(
+            ctx, amount=amount, currency=currency, name=description or "One-time item"
+        )
+    parent = (
+        None
+        if subscription_id is None
+        else _json.dumps(
+            {
+                # spec3 omits `subscription_item` (never null) when no item is named.
+                "subscription_details": {"subscription": subscription_id},
+                "type": "subscription_details",
+            }
+        )
     )
     ctx.db.execute(
         "INSERT INTO invoiceitems (id, x_seq, date, amount, currency, customer,"
@@ -354,7 +395,7 @@ def insert_invoice_item(
         " parent, period_end, period_start, pricing, proration, proration_details,"
         " quantity, quantity_decimal, tax_rates)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', ?, '{}',"
-        " NULL, ?, ?, ?, ?, NULL, ?, ?, ?)",
+        " ?, ?, ?, ?, ?, NULL, ?, ?, ?)",
         item_id,
         _seq.next_seq(ctx, "invoiceitems"),
         now,
@@ -364,6 +405,7 @@ def insert_invoice_item(
         description,
         int(discountable),
         invoice_id,
+        parent,
         period_end,
         period_start,
         pricing,
@@ -556,23 +598,38 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
         from seahaven_stripe_world.resources import invoices
 
         old_invoice = invoices.serialize(ctx, invoice)
+    subscription_id = params.get("subscription")
+    if subscription_id is not None:
+        subscription = _lookup.require_row(
+            ctx, "subscriptions", "subscription", subscription_id, param="subscription", status=400
+        )
+        if subscription["customer"] != customer["id"]:
+            # UNVERIFIED wording: the item and its subscription must share a customer.
+            raise invalid_request(
+                f"The subscription {subscription_id} does not belong to customer {customer['id']}.",
+                param="subscription",
+            )
+    amount, currency, pricing, name = _unit_source(ctx, params)
     period = params.get("period") or {}
     now = ctx.clock.iso()
     metadata: dict[str, str] = {}
     if req.metadata is not None:
         metadata = dict(req.metadata.apply({}))
+    description = params.get("description", name)
     row = insert_invoice_item(
         ctx,
         customer_id=customer["id"],
-        amount=params["amount"],
-        currency=params["currency"],
-        description=params.get("description"),
-        discountable=params.get("discountable", default_discountable(params["amount"])),
+        amount=amount,
+        currency=currency,
+        description=description,
+        discountable=params.get("discountable", default_discountable(amount)),
         invoice_id=invoice_id,
         period_start=period.get("start") or now,
         period_end=period.get("end") or now,
         tax_rate_ids=params.get("tax_rates", ()),
         quantity=params.get("quantity", 1),
+        pricing=pricing,
+        subscription_id=subscription_id,
     )
     if metadata:
         ctx.db.execute(
@@ -591,6 +648,129 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
         previous = invoices._previous_attributes(old_invoice, new_invoice)
         invoicing.emit_invoice_event(ctx, "invoice.updated", fresh, previous=previous or None)
     return serialize(ctx, row)
+
+
+_PRICING_SOURCES = ("amount", "unit_amount_decimal", "pricing", "price_data")
+
+
+def _whole_minor_units(text: str, param: str) -> int:
+    """A `unit_amount_decimal` as integer minor units. This world's money path is integer
+    minor units, so a fractional decimal (spec3 allows twelve places) is refused rather than
+    rounded; the wording is UNVERIFIED (a declared limit, D-025)."""
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        value = None
+    if value is None or not value.is_finite():
+        raise invalid_request(f"Invalid decimal: {text}", param=param)
+    if value != value.to_integral_value():
+        raise invalid_request(
+            f"Invalid {param}: fractional minor units are not supported for invoice items "
+            f"({text}).",
+            param=param,
+        )
+    return int(value)
+
+
+def _unit_source(
+    ctx: seahaven.Ctx, params: Mapping[str, Any]
+) -> tuple[int, str, str | None, str | None]:
+    """What prices a new item: `(unit amount, currency, pricing JSON or None to mint the
+    one-off price, the name a missing description defaults to)` (D-025, Q-17j, spec3
+    `PostInvoiceitems`). Exactly one of `amount`, `unit_amount_decimal` (both with
+    `currency`), `pricing.price` (an existing one-time price) or `price_data` (an inline
+    one-time price on an existing product). The row's `amount` stays this world's unit
+    amount, billed times `quantity` (QUIRKS Q-72)."""
+    given = [name for name in _PRICING_SOURCES if params.get(name) is not None]
+    if len(given) > 1:
+        # Stripe's mutually-exclusive wording (the coupon create's probed spelling).
+        raise invalid_request(
+            f"You may only specify one of these parameters: {', '.join(given)}.",
+            param=given[1],
+        )
+    if not given:
+        raise missing_parameter("amount")
+    source = given[0]
+    if source in ("amount", "unit_amount_decimal"):
+        if params.get("currency") is None:
+            raise missing_parameter("currency")
+        amount = (
+            params["amount"]
+            if source == "amount"
+            else _whole_minor_units(params["unit_amount_decimal"], "unit_amount_decimal")
+        )
+        return amount, params["currency"], None, None
+    if source == "pricing":
+        price_id = params["pricing"].get("price")
+        if price_id is None:
+            raise missing_parameter("pricing[price]")
+        price = _lookup.require_live_row(
+            ctx, "prices", "price", price_id, param="pricing[price]", status=400
+        )
+        if price["type"] != "one_time" or price["unit_amount"] is None:
+            # UNVERIFIED wording; an invoice item bills one fixed one-time unit amount.
+            raise invalid_request(
+                f"The price specified ({price_id}) must be a one-time price with a "
+                "unit_amount to be used on an invoice item.",
+                param="pricing[price]",
+            )
+        if params.get("currency") is not None and params["currency"] != price["currency"]:
+            raise invalid_request(
+                f"The price specified ({price_id}) is in {price['currency']}, "
+                f"not {params['currency']}.",
+                param="currency",
+            )
+        pricing = _json.dumps(
+            {
+                "type": "price_details",
+                "price_details": {"price": price["id"], "product": price["product"]},
+                "unit_amount_decimal": price["unit_amount_decimal"],
+            }
+        )
+        return int(price["unit_amount"]), price["currency"], pricing, _product_name(ctx, price)
+    data = params["price_data"]
+    product = _lookup.require_live_row(
+        ctx, "products", "product", data["product"], param="price_data[product]", status=400
+    )
+    if data.get("unit_amount") is not None and data.get("unit_amount_decimal") is not None:
+        raise invalid_request(
+            "You may only specify one of these parameters: unit_amount, unit_amount_decimal.",
+            param="price_data[unit_amount_decimal]",
+        )
+    if data.get("unit_amount") is not None:
+        amount = data["unit_amount"]
+    elif data.get("unit_amount_decimal") is not None:
+        amount = _whole_minor_units(data["unit_amount_decimal"], "price_data[unit_amount_decimal]")
+    else:
+        raise missing_parameter("price_data[unit_amount]")
+    if params.get("currency") is not None and params["currency"] != data["currency"]:
+        raise invalid_request(
+            f"The currency {params['currency']} does not match price_data[currency] "
+            f"{data['currency']}.",
+            param="currency",
+        )
+    price_id = _mint_one_off_price(
+        ctx,
+        amount=amount,
+        currency=data["currency"],
+        name=product["name"],
+        product_id=product["id"],
+    )
+    pricing = _json.dumps(
+        {
+            "type": "price_details",
+            "price_details": {"price": price_id, "product": product["id"]},
+            "unit_amount_decimal": str(amount),
+        }
+    )
+    return amount, data["currency"], pricing, product["name"]
+
+
+def _product_name(ctx: seahaven.Ctx, price: Mapping[str, Any]) -> str | None:
+    row = ctx.db.one("SELECT name FROM products WHERE id = ?", price["product"])
+    return None if row is None else row["name"]
 
 
 def retrieve(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:

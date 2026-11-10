@@ -202,7 +202,20 @@ def _before_create(ctx: seahaven.Ctx, req: Request, cols: dict[str, Any]) -> dic
             param="code",
             pre_execution=True,
         )
-    holder = ctx.db.one("SELECT id FROM promotion_codes WHERE code = ? AND active = 1", code)
+    # Q-46: "Regardless of case, this code must be unique across all active promotion codes"
+    # (spec3 `PostPromotionCodes` `code`), so `pianoguild20` collides with an active
+    # `PIANOGUILD20`, and the refusal names the code as sent. ASCII case-folding covers
+    # `_CODE`'s alphabet. Customer-restricted codes may share a code with each other but not
+    # with one any customer can redeem (https://docs.stripe.com/billing/subscriptions/coupons
+    # #promotion-codes); two active codes for the same customer still collide (unprobed).
+    customer = params.get("customer")
+    holder = ctx.db.one(
+        "SELECT id FROM promotion_codes WHERE code = ? COLLATE NOCASE AND active = 1"
+        " AND (? IS NULL OR customer IS NULL OR customer = ?)",
+        code,
+        customer,
+        customer,
+    )
     if holder is not None:
         # Probed verbatim: no code, no param, the value embedded.
         raise invalid_request(
@@ -242,7 +255,23 @@ def _before_update(ctx: seahaven.Ctx, req: Request, sets: dict[str, Any]) -> dic
     """At the pinned version the update's `restrictions` carries only
     `currency_options` (probed: the other keys answer `parameter_unknown`),
     which replaces the stored sub-key inside the otherwise-frozen
-    restrictions object."""
+    restrictions object.
+
+    A code whose coupon is deleted is permanently inactive (Q-19, docs: "if the underlying
+    coupon for a promotion code becomes invalid, all of its promotion codes become permanently
+    inactive ... These promotion codes can't be reactivated"); reactivating one refuses
+    (wording UNVERIFIED)."""
+    if sets.get("active"):
+        row = ctx.db.one(
+            "SELECT p.id, p.active, c.deleted FROM promotion_codes AS p"
+            " JOIN coupons AS c ON c.id = p.coupon WHERE p.id = ?",
+            req.path_params["promotion_code"],
+        )
+        if row is not None and not row["active"] and row["deleted"]:
+            raise invalid_request(
+                "This promotion code's coupon has been deleted, so it cannot be reactivated.",
+                param="active",
+            )
     if "restrictions" in sets:
         sets["restrictions"] = _lookup.merge_json_map(
             ctx,

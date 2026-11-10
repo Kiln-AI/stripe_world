@@ -180,6 +180,8 @@ class DiscountSpec:
     percent_off: Fraction | None
     start: str
     end: str | None
+    # The promotion code the discount was redeemed through (Q-18), else None.
+    promotion_code: str | None = None
 
     def applies_at(self, moment: str) -> bool:
         """Whether an invoice billed at `moment` is inside the window: until
@@ -728,7 +730,7 @@ def create_invoice(
             *attach,
         )
     if sweep:
-        sweep_pending_items(ctx, id_, customer_id, currency)
+        sweep_pending_items(ctx, id_, customer_id, currency, subscription_id=subscription_id)
         row = rebuild_invoice_lines(ctx, id_)
     else:
         row = _lookup.require_row(ctx, "invoices", "invoice", id_, param="invoice")
@@ -870,14 +872,34 @@ def pending_invoice_item_rows(ctx: seahaven.Ctx, customer_id: str) -> list[dict[
 
 
 def sweep_pending_items(
-    ctx: seahaven.Ctx, invoice_id: str, customer_id: str, currency: str
+    ctx: seahaven.Ctx,
+    invoice_id: str,
+    customer_id: str,
+    currency: str,
+    *,
+    subscription_id: str | None = None,
 ) -> None:
     """Attach the customer's pending items that match the invoice's
     currency (the `include` behavior, recorded: the sweep is bounded by the
     customer, never by the invoice's own zero-width period). One currency
     per invoice is Stripe's own invariant — an invoice sums one currency —
     so mismatched items stay pending for a later invoice of theirs
-    (unprobed live; the declared ruling)."""
+    (unprobed live; the declared ruling).
+
+    A manual invoice for a `subscription` (Q-54) takes only the items tagged to it (spec3
+    `PostInvoices` `subscription`: "the created invoice will only include pending invoice
+    items for that subscription")."""
+    if subscription_id is not None:
+        ctx.db.execute(
+            "UPDATE invoiceitems SET invoice = ? WHERE customer = ? AND invoice IS NULL"
+            " AND currency = ?"
+            " AND json_extract(parent, '$.subscription_details.subscription') = ?",
+            invoice_id,
+            customer_id,
+            currency,
+            subscription_id,
+        )
+        return
     ctx.db.execute(
         "UPDATE invoiceitems SET invoice = ? WHERE customer = ? AND invoice IS NULL"
         " AND currency = ?",
@@ -935,7 +957,11 @@ def _line_inputs_for(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> list[ItemLine
             "SELECT * FROM invoiceitems WHERE invoice = ? ORDER BY x_seq DESC", row["id"]
         )
     ]
-    if row["parent_subscription"] is None or row["billing_reason"] == "subscription_update":
+    if row["parent_subscription"] is None or row["billing_reason"] in (
+        "subscription_update",
+        "manual",
+    ):
+        # A manual invoice for a subscription (Q-54) bills its swept items only.
         return inputs
     parent = ctx.db.one("SELECT status FROM subscriptions WHERE id = ?", row["parent_subscription"])
     from seahaven_stripe_world.billing import subscription_lifecycle
@@ -1275,7 +1301,7 @@ def pay_invoice(
         # Nothing attempted: the recorded shape of the resume-time cycle
         # invoice (`attempted: false`, the count untouched).
         return {"outcome": "no_payment_method"}
-    tags = payment_intents._behavior_tags(pm_row)
+    tags = payment_intents._behavior_tags(pm_row, now=ctx.clock.iso())
     if tags.get("three_d_secure") == "required":
         _attempted_without_count(ctx, invoice_id)
         emit_invoice_event(ctx, "invoice.payment_action_required", _re_read(ctx, invoice_id))
@@ -1446,10 +1472,15 @@ def _mark_paid(
         # step 62 — the out-of-band pay of an advancing draft).
         " auto_advance = 0,"
         " attempt_count = CASE WHEN ? THEN attempt_count + 1 ELSE attempt_count END,"
-        " amount_paid = ?, amount_remaining = 0, status_transitions = ? WHERE id = ?",
+        " amount_paid = ?, amount_paid_off_stripe = ?, amount_remaining = 0,"
+        " status_transitions = ? WHERE id = ?",
         0 if out_of_band else 1,
         int(counted),
         row["amount_due"],
+        # Q-43: spec3 `invoice.amount_paid_off_stripe` is the amount "paid on
+        # the invoice outside of Stripe" — the whole `amount_due` an
+        # out-of-band pay settles; unchanged (0) for any other payment.
+        row["amount_due"] if out_of_band else row["amount_paid_off_stripe"],
         _json.dumps(transitions),
         row["id"],
     )

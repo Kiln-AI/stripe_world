@@ -31,7 +31,7 @@ from seahaven_stripe_world.dispatch.resource import (
     ResourceSpec,
     register,
 )
-from seahaven_stripe_world.resources import _lookup
+from seahaven_stripe_world.resources import _lookup, events
 from seahaven_stripe_world.serialize.fields import FieldMap, presence_sets, serializer_for
 from seahaven_stripe_world.stripe_errors import invalid_request
 
@@ -249,6 +249,30 @@ def _before_update(ctx: seahaven.Ctx, req: Request, sets: dict[str, Any]) -> dic
     return sets
 
 
+def _archive_promotion_codes(ctx: seahaven.Ctx, coupon: Mapping[str, Any]) -> None:
+    """Q-19: a deleted coupon's promotion codes go inactive, each with its
+    `promotion_code.updated` event, so their code text is free for a new code
+    (https://docs.stripe.com/billing/subscriptions/coupons#promotion-codes: "if the underlying
+    coupon ... becomes invalid, all of its promotion codes become permanently inactive").
+    Unprobed: the event order against `coupon.deleted`, and whether real Stripe emits one."""
+    from seahaven_stripe_world.resources import promotion_codes
+
+    for row in ctx.db.rows(
+        "SELECT * FROM promotion_codes WHERE coupon = ? AND active = 1 ORDER BY x_seq",
+        coupon["id"],
+    ):
+        ctx.db.execute("UPDATE promotion_codes SET active = 0 WHERE id = ?", row["id"])
+        fresh = _lookup.require_row(
+            ctx, "promotion_codes", "promotion code", row["id"], param="promotion_code"
+        )
+        events.emit_event(
+            ctx,
+            type="promotion_code.updated",
+            obj=promotion_codes.SPEC.serializer(ctx, fresh),
+            previous={"active": True},
+        )
+
+
 SPEC = register(
     ResourceSpec(
         object="coupon",
@@ -268,7 +292,12 @@ SPEC = register(
         # Probed (Phase 7): the soft delete also zeroes `valid` (the
         # `coupon.deleted` snapshot carries `valid: false`), and a later
         # retrieve of the tombstone is a 404, not the customers' stub.
-        delete=DeleteSpec(mode="soft", zero_columns=("valid",), deleted_retrieve="missing"),
+        delete=DeleteSpec(
+            mode="soft",
+            zero_columns=("valid",),
+            deleted_retrieve="missing",
+            after=_archive_promotion_codes,
+        ),
         metadata=True,
         before_create=_before_create,
         before_update=_before_update,

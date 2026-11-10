@@ -113,6 +113,9 @@ class DeleteSpec:
     # delete, recorded in cassette 07). Raising is correct — nothing has
     # been written yet.
     guard: Callable[[seahaven.Ctx, Mapping[str, Any]], None] | None = None
+    # What the delete does to other rows, run after the row's own write and its
+    # deleted event (a deleted coupon archives its promotion codes).
+    after: Callable[[seahaven.Ctx, Mapping[str, Any]], None] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -696,6 +699,8 @@ def delete(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
             else row
         )
         events.emit_event(ctx, type=spec.deleted_event, obj=spec.serializer(ctx, final))
+    if delete_spec.after is not None:
+        delete_spec.after(ctx, row)
     return fields.deleted_stub(spec.object, id_)
 
 

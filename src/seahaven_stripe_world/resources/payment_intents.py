@@ -379,7 +379,13 @@ def _store(value: Any) -> Any:
 # --- the confirm transition -----------------------------------------------------------
 
 
-def _behavior_tags(row: Mapping[str, Any]) -> dict[str, str]:
+def _behavior_tags(row: Mapping[str, Any], *, now: str | None = None) -> dict[str, str]:
+    """The method's magic-card tags, plus the expiry check when `now` is given.
+
+    A card whose expiry month has passed by `now` declines `expired_card` whatever its number
+    (Q-44: https://docs.stripe.com/declines/codes, "The card has expired"; a card is valid
+    through the last day of its expiry month). The expiry outranks the number's own behaviour:
+    nothing reaches the issuer's 3DS or decline logic for an expired card (unprobed)."""
     tags: dict[str, str] = {}
     for token in (row["x_behavior"] or "").split(","):
         if "=" in token:
@@ -387,7 +393,24 @@ def _behavior_tags(row: Mapping[str, Any]) -> dict[str, str]:
             tags[key] = value
         elif token:
             tags[token] = ""
+    if now is not None and _card_expired(row, now):
+        for key in ("decline_code", "three_d_secure"):
+            tags.pop(key, None)
+        tags["charge_declined"] = "expired_card"
     return tags
+
+
+def _card_expired(row: Mapping[str, Any], now: str) -> bool:
+    """Whether a card method's `exp_month`/`exp_year` fall before `now`'s month."""
+    if row.get("type") != "card":
+        return False
+    rail: object = _json.loads(row["rail"]) if row.get("rail") else None
+    if not isinstance(rail, dict):
+        return False
+    month, year = rail.get("exp_month"), rail.get("exp_year")
+    if not isinstance(month, int) or not isinstance(year, int):
+        return False
+    return (year, month) < (int(now[0:4]), int(now[5:7]))
 
 
 def _resolve_payment_method(
@@ -518,7 +541,7 @@ def _confirm(
             param="payment_method",
         )
 
-    tags = _behavior_tags(pm_row)
+    tags = _behavior_tags(pm_row, now=ctx.clock.iso())
     off_session = params.get("off_session") is True
     manual = pi_row["capture_method"] == "manual"
 

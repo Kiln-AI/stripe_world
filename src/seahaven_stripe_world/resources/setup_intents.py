@@ -415,7 +415,7 @@ def _confirm(
         )
     _guard_ownership(ctx, pm_row, row["customer"], body=serialize(ctx, row))
 
-    tags = _behavior_tags(pm_row)
+    tags = _behavior_tags(pm_row, now=ctx.clock.iso())
     if tags.get("three_d_secure") == "required":
         # The 3DS park (recorded: 200, requires_action, latest_attempt
         # minted, no charge); the recorded next_action carries issuer

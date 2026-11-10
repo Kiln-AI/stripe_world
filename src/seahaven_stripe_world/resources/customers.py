@@ -97,7 +97,13 @@ def _merge_canonical(current_text: str | None, update: dict | None, canonical) -
 
 # --- the create/update body (the dahlia request surface minus scope cuts)
 
-_ADDRESS_BODY = tuple(Param(name=key, kind="string", max_length=5_000) for key in _ADDRESS_KEYS)
+# Q-55: an optional address field posted as `""` clears it (Stripe's empty-string unset, the
+# convention `description` and `invoice_settings[footer]` already follow here); the merge then
+# writes the key null.
+_ADDRESS_BODY = tuple(
+    Param(name=key, kind="string", max_length=5_000, unset_with_empty_string=True)
+    for key in _ADDRESS_KEYS
+)
 
 _CUSTOMER_BODY = (
     Param(name="address", kind="object", shape=_ADDRESS_BODY),
