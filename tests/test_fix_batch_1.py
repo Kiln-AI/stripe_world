@@ -176,12 +176,26 @@ def test_the_documented_id_fills_a_single_placeholder(instance: seahaven.Instanc
     assert (updated["id"], updated["name"]) == (cus, "Via id")
 
 
-def test_the_spec3_name_wins_over_id(instance: seahaven.Instance) -> None:
+def test_equal_spec3_name_and_id_are_accepted(instance: seahaven.Instance) -> None:
     cus = call(instance, "POST", "/v1/customers", {"email": "both@example.test"})["id"]
-    got = tool(
-        instance, "stripe_api_read", "GetCustomersCustomer", {"customer": cus, "id": "cus_nope"}
-    )
+    got = tool(instance, "stripe_api_read", "GetCustomersCustomer", {"customer": cus, "id": cus})
     assert got["id"] == cus
+
+
+def test_differing_spec3_name_and_id_are_refused(instance: seahaven.Instance) -> None:
+    cus = call(instance, "POST", "/v1/customers", {"email": "differ@example.test"})["id"]
+    for tool_name, op, extra in (
+        ("stripe_api_read", "GetCustomersCustomer", {}),
+        ("stripe_api_write", "PostCustomersCustomer", {"name": "must not land"}),
+    ):
+        with pytest.raises(StripeToolError) as raised:
+            tool(instance, tool_name, op, {"customer": cus, "id": "cus_other", **extra})
+        err = raised.value.stripe_body["error"]
+        assert err["type"] == "invalid_request_error" and err["param"] == "id"
+        assert cus in err["message"] and "cus_other" in err["message"]
+    assert (
+        tool(instance, "stripe_api_read", "GetCustomersCustomer", {"customer": cus})["name"] is None
+    )
 
 
 def test_a_missing_id_still_names_the_customer(instance: seahaven.Instance) -> None:

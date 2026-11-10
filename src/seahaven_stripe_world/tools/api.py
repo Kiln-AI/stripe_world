@@ -31,6 +31,7 @@ from seahaven_stripe_world.errors import CatalogueRefusal, UnknownOperation
 from seahaven_stripe_world.spec.catalogue import is_absent, is_catalogued
 from seahaven_stripe_world.spec.catalogue import permissions as catalogue_permissions
 from seahaven_stripe_world.spec.products import product_for_path
+from seahaven_stripe_world.stripe_errors import invalid_request
 from seahaven_stripe_world.tools import _context, _descriptions
 from seahaven_stripe_world.world import world
 
@@ -208,9 +209,12 @@ def _build_path(pattern: str, parameters: dict[str, Any]) -> tuple[str, dict[str
 
     Discovery documents every path placeholder as ``{id}`` with an ``id`` parameter, as the
     real MCP does (``spec/discovery_index.json``), so on a route with exactly one placeholder a
-    missing spec3 name is taken from ``id`` (Q-86). The spec3 name keeps working and wins when
-    both are given (the ``id`` is then dropped; no single-placeholder route declares an ``id``
-    parameter of its own). Routes with two or more placeholders take only the spec3 names.
+    missing spec3 name is taken from ``id`` (Q-86). The spec3 name keeps working. When both
+    are given they must name the same object: equal values are accepted, different ones are
+    refused with an ``invalid_request_error`` naming both, so a call never acts on one record
+    while the caller meant another (D-049, lead's recommendation). No single-placeholder route
+    declares an ``id`` parameter of its own. Routes with two or more placeholders take only
+    the spec3 names.
     """
     remaining = dict(parameters)
     segments = pattern.split("/")
@@ -225,6 +229,12 @@ def _build_path(pattern: str, parameters: dict[str, Any]) -> tuple[str, dict[str
                 documented = remaining.pop("id", None)
                 if value is None:
                     value = documented
+                elif documented is not None and str(documented) != str(value):
+                    raise invalid_request(
+                        f"Received both `{name}` ({value}) and `id` ({documented}) for the same "
+                        f"path parameter, and they differ. Pass one of them.",
+                        param="id",
+                    )
             if value is not None:
                 concrete.append(str(value))
             else:
