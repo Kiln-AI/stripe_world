@@ -37,7 +37,15 @@ __all__ = ["RESERVED_EMAIL_DOMAIN", "RedactionError", "scrub"]
 # one property they exist to have.
 RESERVED_EMAIL_DOMAIN = "@conformance.stripeapi.invalid"
 
-_API_KEY = re.compile(r"\b(?:sk|rk|pk)_(?:test|live)_[A-Za-z0-9]{10,}\b")
+# The asterisk is in the class because Stripe echoes a *masked* key in some
+# error messages (an `account_invalid` 403 echoes the key's test-mode prefix,
+# a run of asterisks and the key's last four characters). The last four
+# plus the prefix are still a fingerprint of the key, so the masked form is
+# a finding exactly like the bare one (D-026 probes; D-027).
+_API_KEY = re.compile(r"\b(?:sk|rk|pk)_(?:test|live)_[A-Za-z0-9*]{10,}")
+#: A masked key whose prefix was cut off by the message (or a key-shaped
+#: mask on its own): six or more asterisks, then four alphanumerics.
+_MASKED_KEY = re.compile(r"\*{6,}[A-Za-z0-9]{4}")
 _ACCOUNT_ID = re.compile(r"\bacct_[A-Za-z0-9]{10,}\b")
 # RFC-5322-ish: a local part, an @, and a dotted domain with a real TLD-ish
 # tail. Deliberately loose — the guard's job is to raise on anything
@@ -118,6 +126,7 @@ def _scrub_string(text: str, where: str, findings: list[str]) -> str:
         return HOSTED_INVOICE_URL_PLACEHOLDER
     for pattern, placeholder, label in (
         (_API_KEY, KEY_PLACEHOLDER, "an API key"),
+        (_MASKED_KEY, KEY_PLACEHOLDER, "a masked API key"),
         (_ACCOUNT_ID, ACCOUNT_PLACEHOLDER, "an account id"),
     ):
         if pattern.search(text):
@@ -140,9 +149,13 @@ def scan_text(text: str) -> list[str]:
     scrubbed cassette scans clean; anything else does not.
     """
     hits: list[str] = []
-    for pattern, label in ((_API_KEY, "an API key"), (_ACCOUNT_ID, "an account id")):
+    for pattern, label in (
+        (_API_KEY, "an API key"),
+        (_MASKED_KEY, "a masked API key"),
+        (_ACCOUNT_ID, "an account id"),
+    ):
         for match in pattern.finditer(text):
-            hits.append(f"{label}: {match.group(0)[:12]}…")
+            hits.append(f"{label}: {match.group(0)[:8]}…")
     for match in _EMAIL.finditer(text):
         if not match.group(0).endswith(RESERVED_EMAIL_DOMAIN):
             hits.append(f"a non-synthetic email: {match.group(0)}")

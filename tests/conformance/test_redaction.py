@@ -97,3 +97,33 @@ def test_refs_are_never_touched_by_the_scrubber() -> None:
     )
     assert step.path_refs["customer"] == Ref("customer", "id")
     assert step.params["customer"] == Ref("customer", "id")
+
+
+def test_redaction_catches_the_masked_key_stripe_echoes() -> None:
+    """Real Stripe's `account_invalid` 403 echoes the caller's key masked: its
+    prefix, a run of asterisks and the last four characters (D-026 probe
+    q04e). That is still a fingerprint of the key, so it is a finding like a
+    bare key; so is a masked tail whose prefix the message cut off. The
+    planted strings are assembled at run time so no key-shaped literal sits
+    in this file."""
+    from conformance.redact import scan_text
+
+    prefix = "sk" + "_" + "test" + "_"
+    masked = prefix + "*" * 24 + "Ab12"
+    tail_only = "*" * 20 + "Zz99"
+    message = f"The provided key '{masked}' does not have access to account 'acct_123'"
+    step, findings = scrub(
+        a_step(
+            recorded_status=403,
+            recorded_body={"error": {"message": message, "other": f"key {tail_only}."}},
+        )
+    )
+    assert masked not in step.recorded_body["error"]["message"]
+    assert "Ab12" not in step.recorded_body["error"]["message"]
+    assert "<redacted:api_key>" in step.recorded_body["error"]["message"]
+    assert "Zz99" not in step.recorded_body["error"]["other"]
+    assert sum("API key" in finding for finding in findings) == 2
+    assert scan_text(message) != []
+    assert scan_text(f"x {tail_only} y") != []
+    # The scan names the hit by its prefix only, never the last four.
+    assert all("Ab12" not in hit and "Zz99" not in hit for hit in scan_text(message + tail_only))
