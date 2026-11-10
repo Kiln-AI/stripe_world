@@ -205,14 +205,26 @@ def _build_path(pattern: str, parameters: dict[str, Any]) -> tuple[str, dict[str
     Path placeholder names in the route pattern (e.g. ``{customer}``) are
     pulled from the parameters dict.  If a path parameter is missing, the
     placeholder stays in the path and the dispatcher will handle the error.
+
+    Discovery documents every path placeholder as ``{id}`` with an ``id`` parameter, as the
+    real MCP does (``spec/discovery_index.json``), so on a route with exactly one placeholder a
+    missing spec3 name is taken from ``id`` (Q-86). The spec3 name keeps working and wins when
+    both are given (the ``id`` is then dropped; no single-placeholder route declares an ``id``
+    parameter of its own). Routes with two or more placeholders take only the spec3 names.
     """
     remaining = dict(parameters)
     segments = pattern.split("/")
+    placeholders = [s[1:-1] for s in segments if s.startswith("{") and s.endswith("}")]
+    single = placeholders[0] if len(placeholders) == 1 and placeholders[0] != "id" else None
     concrete = []
     for segment in segments:
         if segment.startswith("{") and segment.endswith("}"):
             name = segment[1:-1]
             value = remaining.pop(name, None)
+            if name == single:
+                documented = remaining.pop("id", None)
+                if value is None:
+                    value = documented
             if value is not None:
                 concrete.append(str(value))
             else:

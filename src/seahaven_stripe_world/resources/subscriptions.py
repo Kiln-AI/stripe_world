@@ -624,7 +624,8 @@ def list_(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
     """`GET /v1/subscriptions`: hand-written for the two filter spellings the
     engine has no knob for — `status=all` matches everything and
     `status=ended` names the terminal pair (both in the recorded enum
-    message) — and for `price`, a membership filter through the items."""
+    message) — for `price`, a membership filter through the items, and for the default
+    (no `status`), which leaves out `canceled` (Q-100)."""
     from seahaven_stripe_world.dispatch import resource
 
     where: list[str] = []
@@ -658,6 +659,11 @@ def list_(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
                 binds.append(bound)
         else:
             raise seahaven.WorldBug(f"unexpected list parameter {name!r} on GetSubscriptions")
+    if "status" not in req.params:
+        # Q-100: "By default, returns a list of subscriptions that have not been canceled"
+        # (spec3; recorded, cassette q100_default_list_excludes_canceled). `incomplete_expired`
+        # stays visible by default: unrecorded, declared in `allowed_differences.py`.
+        where.append("status != 'canceled'")
     if req.page is None:
         raise seahaven.WorldBug("GetSubscriptions bound without a page")
     one_page = resource.page(

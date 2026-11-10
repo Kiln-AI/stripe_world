@@ -16,7 +16,7 @@ until the account object lands — declared structural difference).
 
 import re
 import string
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import seahaven
 
@@ -35,7 +35,7 @@ from seahaven_stripe_world.stripe_errors import invalid_request
 if TYPE_CHECKING:
     from seahaven_stripe_world.dispatch.response import Request
 
-__all__ = ["ACCOUNT_DEFAULT_CURRENCY", "FIELDS", "SPEC", "set_delinquent"]
+__all__ = ["ACCOUNT_DEFAULT_CURRENCY", "FIELDS", "SPEC", "set_delinquent", "update"]
 
 CUS = ("cus_",)
 
@@ -400,6 +400,33 @@ def _before_update(ctx: seahaven.Ctx, req: Request, sets: dict[str, object]) -> 
         )
     _stamp_balance_currency(sets)
     return sets
+
+
+def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
+    """`POST /v1/customers/{customer}`: the engine's update, plus the ledger row a `balance`
+    write leaves. Q-88, recorded (cassette q88_balance_write_ledger): each `balance` write that
+    changes the balance records an `adjustment` of new - old, `ending_balance` = new, in the
+    customer's currency (a currency-less customer is stamped with the account default first,
+    and the row carries it: `usd` on the recording). An unchanged balance writes no row."""
+    from seahaven_stripe_world.dispatch.resource import update as engine_update
+
+    before = ctx.db.one("SELECT balance FROM customers WHERE id = ?", req.path_params["customer"])
+    body = engine_update(ctx, req)
+    if before is not None and "balance" in req.params:
+        after = ctx.db.one(
+            "SELECT balance, currency FROM customers WHERE id = ?", req.path_params["customer"]
+        )
+        if after is not None and after["balance"] != before["balance"]:
+            from seahaven_stripe_world.resources import customer_balance_transactions
+
+            customer_balance_transactions.write_adjustment(
+                ctx,
+                customer_id=req.path_params["customer"],
+                amount=after["balance"] - before["balance"],
+                currency=after["currency"] or ACCOUNT_DEFAULT_CURRENCY,
+                ending_balance=after["balance"],
+            )
+    return body
 
 
 def _mint_prefix(ctx: seahaven.Ctx) -> str:

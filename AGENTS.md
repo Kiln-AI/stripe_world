@@ -71,7 +71,7 @@ the code carries a comment linking to its entry there.
 - **JSON TEXT columns** are written only through `_json.dumps`, so fixture bytes are reproducible.
 - **Search** uses FTS5 external-content virtual tables with per-resource field allowlists and a
   `page`/`next_page` paginator distinct from the cursor paginator on list endpoints.
-- **Conformance** is validated by replaying 42 cassettes (committed, redacted; plus 7 `probe_*` recordings with no
+- **Conformance** is validated by replaying 45 cassettes (committed, redacted; plus 7 `probe_*` recordings with no
   replay obligation) recorded against the real Stripe API, plus schema conformance of every returned object against `spec3.min.json`. CI
   replays only; re-recording needs a test-mode key and `api.stripe.com` egress.
 - **Fixtures.** Three ship, all frozen at `2026-09-01T14:00:00.000Z`: `empty` (the schema and the

@@ -810,6 +810,13 @@ def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
     if not _invoice_still_editable(ctx, row["invoice"]):
         # Wire-verbatim (cassette 13 step 66).
         raise invalid_request("This invoice item has been deleted.")
+    from seahaven_stripe_world.resources import invoices
+
+    old_invoice = None
+    if row["invoice"] is not None:
+        old_invoice = invoices.serialize(
+            ctx, _lookup.require_row(ctx, "invoices", "invoice", row["invoice"], param="invoice")
+        )
     apply_line_edit(ctx, row["id"], req.params)
     if req.metadata is not None:
         current = _json.loads(row.get("metadata"))
@@ -818,6 +825,17 @@ def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
             _json.dumps(dict(req.metadata.apply(current or {}))),
             row["id"],
         )
+    if old_invoice is not None:
+        # Q-104: an item on a draft moves the draft's lines and totals in the same call, as
+        # `create(invoice=)` and the invoice line-edit endpoints do (recorded, cassette
+        # q104_draft_item_amount_edit: 1000 -> 2500 reads subtotal/total 2500 at once).
+        from seahaven_stripe_world.billing import invoicing
+
+        fresh = invoicing.rebuild_invoice_lines(ctx, row["invoice"])
+        new_invoice = invoices.serialize(ctx, fresh)
+        previous = invoices._previous_attributes(old_invoice, new_invoice)
+        if previous:
+            invoicing.emit_invoice_event(ctx, "invoice.updated", fresh, previous=previous)
     return serialize(ctx, _require_item(ctx, row["id"]))
 
 

@@ -11,8 +11,9 @@ Four routes, all scoped to ``/v1/customers/{customer}/balance_transactions``:
 
 The billing engine (``invoicing._write_settlement_cbt``) writes the
 ``applied_to_invoice``, ``invoice_too_small``, ``invoice_overpaid``, and
-``credit_note`` types.  This module's ``create`` handler writes
-``adjustment`` only — the type an API caller can produce.
+``credit_note`` types.  This module's ``write_adjustment`` writes
+``adjustment`` only — the type an API caller can produce, through ``create``
+or a ``balance`` write on the customer (Q-88).
 
 There is no top-level list path; the only list is scoped to one customer
 (data_model §3.11, dispatcher §Routes).
@@ -47,6 +48,7 @@ __all__ = [
     "create",
     "serialize",
     "update",
+    "write_adjustment",
 ]
 
 CUS = ("cus_",)
@@ -143,6 +145,40 @@ SPEC = register(
 # --- handlers ----------------------------------------------------------------------
 
 
+def write_adjustment(
+    ctx: seahaven.Ctx,
+    *,
+    customer_id: str,
+    amount: int,
+    currency: str,
+    ending_balance: int,
+    description: str | None = None,
+    metadata_text: str = "{}",
+) -> str:
+    """One ``adjustment`` row, the type an API caller produces: this module's ``create`` and a
+    ``balance`` write on ``PostCustomersCustomer`` (Q-88, recorded: cassette
+    q88_balance_write_ledger). Returns the minted ``cbtxn_`` id."""
+    now = ctx.clock.iso()
+    cbt_id = _ids.stripe_id(ctx, "cbtxn_", timestamp=now)
+    ctx.db.execute(
+        "INSERT INTO customer_balance_transactions"
+        " (id, x_seq, created, amount, currency, customer, description,"
+        " ending_balance, metadata, type)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        cbt_id,
+        _seq.next_seq(ctx, "customer_balance_transactions"),
+        now,
+        amount,
+        currency,
+        customer_id,
+        description,
+        ending_balance,
+        metadata_text,
+        "adjustment",
+    )
+    return cbt_id
+
+
 def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
     """``POST /v1/customers/{customer}/balance_transactions``:
     create an ``adjustment`` balance transaction.
@@ -162,23 +198,14 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
     if req.metadata is not None:
         metadata_text = _json.dumps(dict(req.metadata.apply({})))
 
-    now = ctx.clock.iso()
-    cbt_id = _ids.stripe_id(ctx, "cbtxn_", timestamp=now)
-    ctx.db.execute(
-        "INSERT INTO customer_balance_transactions"
-        " (id, x_seq, created, amount, currency, customer, description,"
-        " ending_balance, metadata, type)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        cbt_id,
-        _seq.next_seq(ctx, "customer_balance_transactions"),
-        now,
-        amount,
-        currency,
-        customer_id,
-        params.get("description"),
-        ending_balance,
-        metadata_text,
-        "adjustment",
+    cbt_id = write_adjustment(
+        ctx,
+        customer_id=customer_id,
+        amount=amount,
+        currency=currency,
+        ending_balance=ending_balance,
+        description=params.get("description"),
+        metadata_text=metadata_text,
     )
 
     # Update the customer's balance and stamp currency

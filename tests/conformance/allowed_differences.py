@@ -2623,6 +2623,12 @@ STRUCTURAL_DIFFERENCES: list[str] = [
     "transition it never self-fires under the frozen clock; a company "
     "fixture applies it at the end of its build "
     "(`fixtures_src/replay/finish.py` `mark_overdue_invoices`).",
+    "QUIRKS Q-100: `GET /v1/subscriptions` with no `status` leaves out `canceled` "
+    "subscriptions (spec3: 'By default, returns a list of subscriptions that have not been "
+    "canceled'; recorded, q100_default_list_excludes_canceled) but keeps `incomplete_expired` "
+    "ones. Whether real Stripe's default list also hides `incomplete_expired` (the other ended "
+    "status) is unrecorded: no recording here reaches that status (it needs a 23-hour wait), so "
+    "this world reads spec3's wording literally.",
 ]
 
 # --- Matching --------------------------------------------------------------------

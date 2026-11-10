@@ -445,7 +445,9 @@ ALL: Final[tuple[Route, ...]] = (
         envelope="object",
         params=customers.CUSTOMER_UPDATE,
         resource=customers.SPEC,
-        action="update",
+        # Hand-written seam over the engine's update: a `balance` write adds a ledger row
+        # (Q-88), a second table the engine never writes.
+        handler=customers.update,
     ),
     Route(
         method="DELETE",

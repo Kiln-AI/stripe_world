@@ -133,7 +133,7 @@ subscriptions) with FTS5-backed query execution, per-resource field allowlists, 
 
 ### Conformance
 
-Behavioral conformance is validated against recordings of the real Stripe API. 42 cassettes
+Behavioral conformance is validated against recordings of the real Stripe API. 45 cassettes
 (committed, redacted) are replayed in CI against this world, with every permitted difference
 declared in `tests/conformance/allowed_differences.py`. CI never needs a Stripe key and never
 opens a socket. Schema conformance validates every returned object against the pinned
