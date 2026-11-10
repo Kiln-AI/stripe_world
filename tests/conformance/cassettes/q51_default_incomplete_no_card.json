@@ -1,0 +1,595 @@
+{
+  "scenario": "q51_default_incomplete_no_card",
+  "description": "Q-51: a cardless customer; subscription create with default_incomplete, with the default payment_behavior, and with error_if_incomplete.",
+  "recorded_at": "2026-11-10T01:17:04+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/products",
+      "path_refs": {},
+      "params": {
+        "name": "Probe plan q51"
+      },
+      "idempotency_key": null,
+      "binds_as": "q51_product",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "prod_VbGCKXtkvvdZ4G",
+        "object": "product",
+        "active": true,
+        "attributes": [],
+        "created": 1794273421,
+        "default_price": null,
+        "description": null,
+        "images": [],
+        "livemode": false,
+        "marketing_features": [],
+        "metadata": {},
+        "name": "Probe plan q51",
+        "package_dimensions": null,
+        "shippable": null,
+        "statement_descriptor": null,
+        "tax_code": null,
+        "tax_details": null,
+        "type": "service",
+        "unit_label": null,
+        "updated": 1794273421,
+        "url": null
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/prices",
+      "path_refs": {},
+      "params": {
+        "product": {
+          "$ref": {
+            "step": "q51_product",
+            "field": "id"
+          }
+        },
+        "currency": "usd",
+        "unit_amount": 2000,
+        "recurring": {
+          "interval": "month"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "q51_price",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "price_1Ua3gHK8wvOOectLvrPZtYnd",
+        "object": "price",
+        "active": true,
+        "billing_scheme": "per_unit",
+        "created": 1794273421,
+        "currency": "usd",
+        "custom_unit_amount": null,
+        "livemode": false,
+        "lookup_key": null,
+        "metadata": {},
+        "nickname": null,
+        "product": "prod_VbGCKXtkvvdZ4G",
+        "recurring": {
+          "interval": "month",
+          "interval_count": 1,
+          "meter": null,
+          "trial_period_days": null,
+          "usage_type": "licensed"
+        },
+        "tax_behavior": "unspecified",
+        "tiers_mode": null,
+        "transform_quantity": null,
+        "type": "recurring",
+        "unit_amount": 2000,
+        "unit_amount_decimal": "2000"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/v1/customers",
+      "path_refs": {},
+      "params": {
+        "email": "q51@conformance.stripeapi.invalid",
+        "name": "Probe q51"
+      },
+      "idempotency_key": null,
+      "binds_as": "q51_customer",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGC8cugjB0Des",
+        "object": "customer",
+        "address": null,
+        "balance": 0,
+        "created": 1794273421,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q51@conformance.stripeapi.invalid",
+        "invoice_prefix": "YPF1V5IT",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q51",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/v1/subscriptions",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q51_customer",
+            "field": "id"
+          }
+        },
+        "items": [
+          {
+            "price": {
+              "$ref": {
+                "step": "q51_price",
+                "field": "id"
+              }
+            }
+          }
+        ],
+        "payment_behavior": "default_incomplete",
+        "expand": [
+          "latest_invoice.payments"
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "sub_1Ua3gHK8wvOOectLTR8xLpH2",
+        "object": "subscription",
+        "application": null,
+        "application_fee_percent": null,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null
+        },
+        "billing_cycle_anchor": 1794273421,
+        "billing_cycle_anchor_config": null,
+        "billing_mode": {
+          "flexible": {
+            "proration_discounts": "included"
+          },
+          "type": "flexible",
+          "updated_at": 1794273421
+        },
+        "billing_schedules": [],
+        "billing_thresholds": null,
+        "cancel_at": null,
+        "cancel_at_period_end": false,
+        "canceled_at": null,
+        "cancellation_details": {
+          "comment": null,
+          "feedback": null,
+          "feedback_option": null,
+          "reason": null
+        },
+        "collection_method": "charge_automatically",
+        "created": 1794273421,
+        "currency": "usd",
+        "customer": "cus_VbGC8cugjB0Des",
+        "customer_account": null,
+        "days_until_due": null,
+        "default_payment_method": null,
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "ended_at": null,
+        "invoice_settings": {
+          "account_tax_ids": null,
+          "custom_fields": null,
+          "description": null,
+          "footer": null,
+          "issuer": {
+            "type": "self"
+          }
+        },
+        "items": {
+          "object": "list",
+          "data": [
+            {
+              "id": "si_VbGC1lbIUsnPSO",
+              "object": "subscription_item",
+              "billing_thresholds": null,
+              "created": 1794273422,
+              "current_period_end": 1796865421,
+              "current_period_start": 1794273421,
+              "current_trial": null,
+              "discounts": [],
+              "metadata": {},
+              "plan": {
+                "id": "price_1Ua3gHK8wvOOectLvrPZtYnd",
+                "object": "plan",
+                "active": true,
+                "amount": 2000,
+                "amount_decimal": "2000",
+                "billing_scheme": "per_unit",
+                "created": 1794273421,
+                "currency": "usd",
+                "interval": "month",
+                "interval_count": 1,
+                "livemode": false,
+                "metadata": {},
+                "meter": null,
+                "nickname": null,
+                "product": "prod_VbGCKXtkvvdZ4G",
+                "tiers_mode": null,
+                "transform_usage": null,
+                "trial_period_days": null,
+                "usage_type": "licensed"
+              },
+              "price": {
+                "id": "price_1Ua3gHK8wvOOectLvrPZtYnd",
+                "object": "price",
+                "active": true,
+                "billing_scheme": "per_unit",
+                "created": 1794273421,
+                "currency": "usd",
+                "custom_unit_amount": null,
+                "livemode": false,
+                "lookup_key": null,
+                "metadata": {},
+                "nickname": null,
+                "product": "prod_VbGCKXtkvvdZ4G",
+                "recurring": {
+                  "interval": "month",
+                  "interval_count": 1,
+                  "meter": null,
+                  "trial_period_days": null,
+                  "usage_type": "licensed"
+                },
+                "tax_behavior": "unspecified",
+                "tiers_mode": null,
+                "transform_quantity": null,
+                "type": "recurring",
+                "unit_amount": 2000,
+                "unit_amount_decimal": "2000"
+              },
+              "quantity": 1,
+              "subscription": "sub_1Ua3gHK8wvOOectLTR8xLpH2",
+              "tax_rates": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/subscription_items?subscription=sub_1Ua3gHK8wvOOectLTR8xLpH2"
+        },
+        "latest_invoice": {
+          "id": "in_1Ua3gHK8wvOOectL6jvW30Yb",
+          "object": "invoice",
+          "account_country": "US",
+          "account_name": "Test sandbox",
+          "account_tax_ids": null,
+          "amount_due": 2000,
+          "amount_overpaid": 0,
+          "amount_paid": 0,
+          "amount_remaining": 2000,
+          "amount_shipping": 0,
+          "application": null,
+          "attempt_count": 0,
+          "attempted": false,
+          "auto_advance": false,
+          "automatic_tax": {
+            "disabled_reason": null,
+            "enabled": false,
+            "liability": null,
+            "provider": null,
+            "status": null
+          },
+          "automatically_finalizes_at": null,
+          "billing_reason": "subscription_create",
+          "collection_method": "charge_automatically",
+          "created": 1794273421,
+          "currency": "usd",
+          "custom_fields": null,
+          "customer": "cus_VbGC8cugjB0Des",
+          "customer_account": null,
+          "customer_address": null,
+          "customer_email": "q51@conformance.stripeapi.invalid",
+          "customer_name": "Probe q51",
+          "customer_phone": null,
+          "customer_shipping": null,
+          "customer_tax_exempt": "none",
+          "customer_tax_ids": [],
+          "default_payment_method": null,
+          "default_source": null,
+          "default_tax_rates": [],
+          "description": null,
+          "discounts": [],
+          "due_date": null,
+          "effective_at": 1794273421,
+          "ending_balance": 0,
+          "footer": null,
+          "from_invoice": null,
+          "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+          "invoice_pdf": "<redacted:invoice_pdf>",
+          "issuer": {
+            "type": "self"
+          },
+          "last_finalization_error": null,
+          "latest_revision": null,
+          "lines": {
+            "object": "list",
+            "data": [
+              {
+                "id": "il_1Ua3gHK8wvOOectLk4fhkePC",
+                "object": "line_item",
+                "amount": 2000,
+                "currency": "usd",
+                "description": "1 × Probe plan q51 (at $20.00 / month)",
+                "discount_amounts": [],
+                "discountable": true,
+                "discounts": [],
+                "invoice": "in_1Ua3gHK8wvOOectL6jvW30Yb",
+                "livemode": false,
+                "metadata": {},
+                "parent": {
+                  "invoice_item_details": null,
+                  "subscription_item_details": {
+                    "invoice_item": null,
+                    "proration": false,
+                    "proration_details": {
+                      "credited_items": null
+                    },
+                    "subscription": "sub_1Ua3gHK8wvOOectLTR8xLpH2",
+                    "subscription_item": "si_VbGC1lbIUsnPSO"
+                  },
+                  "type": "subscription_item_details"
+                },
+                "period": {
+                  "end": 1796865421,
+                  "start": 1794273421
+                },
+                "pretax_credit_amounts": [],
+                "pricing": {
+                  "price_details": {
+                    "price": "price_1Ua3gHK8wvOOectLvrPZtYnd",
+                    "product": "prod_VbGCKXtkvvdZ4G"
+                  },
+                  "type": "price_details",
+                  "unit_amount_decimal": "2000"
+                },
+                "quantity": 1,
+                "quantity_decimal": "1",
+                "subtotal": 2000,
+                "taxes": []
+              }
+            ],
+            "has_more": false,
+            "total_count": 1,
+            "url": "/v1/invoices/in_1Ua3gHK8wvOOectL6jvW30Yb/lines"
+          },
+          "livemode": false,
+          "metadata": {},
+          "next_payment_attempt": null,
+          "number": "YPF1V5IT-0001",
+          "on_behalf_of": null,
+          "parent": {
+            "quote_details": null,
+            "subscription_details": {
+              "metadata": {},
+              "subscription": "sub_1Ua3gHK8wvOOectLTR8xLpH2"
+            },
+            "type": "subscription_details"
+          },
+          "payment_settings": {
+            "default_mandate": null,
+            "payment_method_options": null,
+            "payment_method_types": null
+          },
+          "payments": {
+            "object": "list",
+            "data": [
+              {
+                "id": "inpay_1Ua3gIK8wvOOectL5kC4tLHu",
+                "object": "invoice_payment",
+                "amount_paid": null,
+                "amount_requested": 2000,
+                "created": 1794273422,
+                "currency": "usd",
+                "invoice": "in_1Ua3gHK8wvOOectL6jvW30Yb",
+                "is_default": true,
+                "livemode": false,
+                "payment": {
+                  "payment_intent": "pi_3Ua3gIK8wvOOectL0RAvjpdF",
+                  "type": "payment_intent"
+                },
+                "status": "open",
+                "status_transitions": {
+                  "canceled_at": null,
+                  "paid_at": null
+                }
+              }
+            ],
+            "has_more": false,
+            "url": "/v1/invoices/payments"
+          },
+          "period_end": 1794273421,
+          "period_start": 1794273421,
+          "post_payment_credit_notes_amount": 0,
+          "pre_payment_credit_notes_amount": 0,
+          "receipt_number": null,
+          "rendering": null,
+          "shipping_cost": null,
+          "shipping_details": null,
+          "starting_balance": 0,
+          "statement_descriptor": null,
+          "status": "open",
+          "status_transitions": {
+            "finalized_at": 1794273421,
+            "marked_uncollectible_at": null,
+            "paid_at": null,
+            "voided_at": null
+          },
+          "subtotal": 2000,
+          "subtotal_excluding_tax": 2000,
+          "test_clock": null,
+          "total": 2000,
+          "total_discount_amounts": [],
+          "total_excluding_tax": 2000,
+          "total_pretax_credit_amounts": [],
+          "total_taxes": [],
+          "webhooks_delivered_at": 1794273421
+        },
+        "livemode": false,
+        "managed_payments": {
+          "enabled": false
+        },
+        "metadata": {},
+        "next_pending_invoice_item_invoice": null,
+        "on_behalf_of": null,
+        "pause_collection": null,
+        "payment_settings": {
+          "payment_method_options": null,
+          "payment_method_types": null,
+          "save_default_payment_method": "off"
+        },
+        "pending_invoice_item_interval": null,
+        "pending_setup_intent": null,
+        "pending_update": null,
+        "plan": {
+          "id": "price_1Ua3gHK8wvOOectLvrPZtYnd",
+          "object": "plan",
+          "active": true,
+          "amount": 2000,
+          "amount_decimal": "2000",
+          "billing_scheme": "per_unit",
+          "created": 1794273421,
+          "currency": "usd",
+          "interval": "month",
+          "interval_count": 1,
+          "livemode": false,
+          "metadata": {},
+          "meter": null,
+          "nickname": null,
+          "product": "prod_VbGCKXtkvvdZ4G",
+          "tiers_mode": null,
+          "transform_usage": null,
+          "trial_period_days": null,
+          "usage_type": "licensed"
+        },
+        "quantity": 1,
+        "schedule": null,
+        "start_date": 1794273421,
+        "status": "incomplete",
+        "test_clock": null,
+        "transfer_data": null,
+        "trial_end": null,
+        "trial_settings": {
+          "end_behavior": {
+            "billing_cycle_anchor": "now",
+            "missing_payment_method": "create_invoice"
+          }
+        },
+        "trial_start": null
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/v1/subscriptions",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q51_customer",
+            "field": "id"
+          }
+        },
+        "items": [
+          {
+            "price": {
+              "$ref": {
+                "step": "q51_price",
+                "field": "id"
+              }
+            }
+          }
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "code": "resource_missing",
+          "doc_url": "https://stripe.com/docs/error-codes/resource-missing",
+          "message": "This customer has no attached payment source or default payment method. Please consider adding a default payment method. For more information, visit https://docs.stripe.com/billing/invoices/subscription#collect-payment.",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/v1/subscriptions",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q51_customer",
+            "field": "id"
+          }
+        },
+        "items": [
+          {
+            "price": {
+              "$ref": {
+                "step": "q51_price",
+                "field": "id"
+              }
+            }
+          }
+        ],
+        "payment_behavior": "error_if_incomplete"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "code": "resource_missing",
+          "doc_url": "https://stripe.com/docs/error-codes/resource-missing",
+          "message": "This customer has no attached payment source or default payment method. Please consider adding a default payment method. For more information, visit https://docs.stripe.com/billing/invoices/subscription#collect-payment.",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}

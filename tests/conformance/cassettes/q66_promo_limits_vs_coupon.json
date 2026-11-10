@@ -1,0 +1,92 @@
+{
+  "scenario": "q66_promo_limits_vs_coupon",
+  "description": "Q-66: coupon max_redemptions 5, redeem_by +10d; codes with max_redemptions 10 and expires_at +30d.",
+  "recorded_at": "2026-11-10T01:17:15+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/coupons",
+      "path_refs": {},
+      "params": {
+        "id": "PROBE66D27A",
+        "percent_off": 10,
+        "duration": "once",
+        "max_redemptions": 5,
+        "redeem_by": 1795136581
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "PROBE66D27A",
+        "object": "coupon",
+        "amount_off": null,
+        "created": 1794273435,
+        "currency": null,
+        "duration": "once",
+        "duration_in_months": null,
+        "livemode": false,
+        "max_redemptions": 5,
+        "metadata": {},
+        "name": null,
+        "percent_off": 10.0,
+        "redeem_by": 1795136581,
+        "times_redeemed": 0,
+        "valid": true
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/promotion_codes",
+      "path_refs": {},
+      "params": {
+        "promotion": {
+          "type": "coupon",
+          "coupon": "PROBE66D27A"
+        },
+        "code": "CAPD27A",
+        "max_redemptions": 10
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "You cannot set `max_redemptions`: 10 when the coupon has `max_redemptions`: 5.",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/v1/promotion_codes",
+      "path_refs": {},
+      "params": {
+        "promotion": {
+          "type": "coupon",
+          "coupon": "PROBE66D27A"
+        },
+        "code": "EXPD27A",
+        "expires_at": 1796864581
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "You cannot set `expires_at` to a timestamp after the coupon's `redeem_by`: 1795136581.",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}

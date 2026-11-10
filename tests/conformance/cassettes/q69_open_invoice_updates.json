@@ -1,0 +1,4121 @@
+{
+  "scenario": "q69_open_invoice_updates",
+  "description": "Q-69: for an open send_invoice and an open charge_automatically invoice (finalized with auto_advance=false), one update per field: description, footer, metadata, default_payment_method, auto_advance, statement_descriptor, custom_fields, collection_method, days_until_due, due_date, default_tax_rates, discounts, rendering, account_tax_ids, shipping_details.",
+  "recorded_at": "2026-11-10T01:17:29+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/tax_rates",
+      "path_refs": {},
+      "params": {
+        "display_name": "Probe ST",
+        "percentage": 8,
+        "inclusive": false
+      },
+      "idempotency_key": null,
+      "binds_as": "txr",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "txr_1Ua3gVK8wvOOectLTz5caI0M",
+        "object": "tax_rate",
+        "active": true,
+        "country": null,
+        "created": 1794273435,
+        "description": null,
+        "display_name": "Probe ST",
+        "effective_percentage": 8.0,
+        "flat_amount": null,
+        "inclusive": false,
+        "jurisdiction": null,
+        "jurisdiction_level": null,
+        "livemode": false,
+        "metadata": {},
+        "percentage": 8.0,
+        "rate_type": "percentage",
+        "state": null,
+        "tax_type": null
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/coupons",
+      "path_refs": {},
+      "params": {
+        "id": "PROBE69D27A",
+        "percent_off": 10,
+        "duration": "forever"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "PROBE69D27A",
+        "object": "coupon",
+        "amount_off": null,
+        "created": 1794273435,
+        "currency": null,
+        "duration": "forever",
+        "duration_in_months": null,
+        "livemode": false,
+        "max_redemptions": null,
+        "metadata": {},
+        "name": null,
+        "percent_off": 10.0,
+        "redeem_by": null,
+        "times_redeemed": 0,
+        "valid": true
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/v1/payment_methods",
+      "path_refs": {},
+      "params": {
+        "type": "card",
+        "card": {
+          "token": "tok_visa"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "q69_pm",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pm_1Ua3gWK8wvOOectLzLw3LspU",
+        "object": "payment_method",
+        "allow_redisplay": "unspecified",
+        "billing_details": {
+          "address": {
+            "city": null,
+            "country": null,
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "state": null
+          },
+          "email": null,
+          "name": null,
+          "phone": null,
+          "tax_id": null
+        },
+        "card": {
+          "brand": "visa",
+          "checks": {
+            "address_line1_check": null,
+            "address_postal_code_check": null,
+            "cvc_check": "unchecked"
+          },
+          "country": "US",
+          "display_brand": "visa",
+          "exp_month": 11,
+          "exp_year": 2027,
+          "fingerprint": "JT6KWPxfDVjDKolV",
+          "funding": "credit",
+          "generated_from": null,
+          "last4": "4242",
+          "networks": {
+            "available": [
+              "visa"
+            ],
+            "preferred": null
+          },
+          "regulated_status": "unregulated",
+          "three_d_secure_usage": {
+            "supported": true
+          },
+          "wallet": null
+        },
+        "created": 1794273436,
+        "customer": null,
+        "customer_account": null,
+        "livemode": false,
+        "metadata": {},
+        "shared_payment_granted_token": null,
+        "type": "card"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/v1/customers",
+      "path_refs": {},
+      "params": {
+        "email": "q69@conformance.stripeapi.invalid",
+        "name": "Probe q69"
+      },
+      "idempotency_key": null,
+      "binds_as": "q69_customer",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGCYXQLpC56v8",
+        "object": "customer",
+        "address": null,
+        "balance": 0,
+        "created": 1794273436,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q69@conformance.stripeapi.invalid",
+        "invoice_prefix": "354QXH59",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q69",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/v1/payment_methods/{pm}/attach",
+      "path_refs": {
+        "pm": {
+          "step": "q69_pm",
+          "field": "id"
+        }
+      },
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q69_customer",
+            "field": "id"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pm_1Ua3gWK8wvOOectLzLw3LspU",
+        "object": "payment_method",
+        "allow_redisplay": "unspecified",
+        "billing_details": {
+          "address": {
+            "city": null,
+            "country": null,
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "state": null
+          },
+          "email": null,
+          "name": null,
+          "phone": null,
+          "tax_id": null
+        },
+        "card": {
+          "brand": "visa",
+          "checks": {
+            "address_line1_check": null,
+            "address_postal_code_check": null,
+            "cvc_check": "pass"
+          },
+          "country": "US",
+          "display_brand": "visa",
+          "exp_month": 11,
+          "exp_year": 2027,
+          "fingerprint": "JT6KWPxfDVjDKolV",
+          "funding": "credit",
+          "generated_from": null,
+          "last4": "4242",
+          "networks": {
+            "available": [
+              "visa"
+            ],
+            "preferred": null
+          },
+          "regulated_status": "unregulated",
+          "three_d_secure_usage": {
+            "supported": true
+          },
+          "wallet": null
+        },
+        "created": 1794273436,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "livemode": false,
+        "metadata": {},
+        "shared_payment_granted_token": null,
+        "type": "card"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/v1/customers/{customer}",
+      "path_refs": {
+        "customer": {
+          "step": "q69_customer",
+          "field": "id"
+        }
+      },
+      "params": {
+        "invoice_settings": {
+          "default_payment_method": {
+            "$ref": {
+              "step": "q69_pm",
+              "field": "id"
+            }
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGCYXQLpC56v8",
+        "object": "customer",
+        "address": null,
+        "balance": 0,
+        "created": 1794273436,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q69@conformance.stripeapi.invalid",
+        "invoice_prefix": "354QXH59",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": "pm_1Ua3gWK8wvOOectLzLw3LspU",
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q69",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/v1/payment_methods",
+      "path_refs": {},
+      "params": {
+        "type": "card",
+        "card": {
+          "token": "tok_mastercard"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "mc",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "object": "payment_method",
+        "allow_redisplay": "unspecified",
+        "billing_details": {
+          "address": {
+            "city": null,
+            "country": null,
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "state": null
+          },
+          "email": null,
+          "name": null,
+          "phone": null,
+          "tax_id": null
+        },
+        "card": {
+          "brand": "mastercard",
+          "checks": {
+            "address_line1_check": null,
+            "address_postal_code_check": null,
+            "cvc_check": "unchecked"
+          },
+          "country": "US",
+          "display_brand": "mastercard",
+          "exp_month": 11,
+          "exp_year": 2027,
+          "fingerprint": "usAIVCv79MoOV13R",
+          "funding": "credit",
+          "generated_from": null,
+          "last4": "4444",
+          "networks": {
+            "available": [
+              "mastercard"
+            ],
+            "preferred": null
+          },
+          "regulated_status": "unregulated",
+          "three_d_secure_usage": {
+            "supported": true
+          },
+          "wallet": null
+        },
+        "created": 1794273437,
+        "customer": null,
+        "customer_account": null,
+        "livemode": false,
+        "metadata": {},
+        "shared_payment_granted_token": null,
+        "type": "card"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/v1/payment_methods/{pm}/attach",
+      "path_refs": {
+        "pm": {
+          "step": "mc",
+          "field": "id"
+        }
+      },
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q69_customer",
+            "field": "id"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "object": "payment_method",
+        "allow_redisplay": "unspecified",
+        "billing_details": {
+          "address": {
+            "city": null,
+            "country": null,
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "state": null
+          },
+          "email": null,
+          "name": null,
+          "phone": null,
+          "tax_id": null
+        },
+        "card": {
+          "brand": "mastercard",
+          "checks": {
+            "address_line1_check": null,
+            "address_postal_code_check": null,
+            "cvc_check": "pass"
+          },
+          "country": "US",
+          "display_brand": "mastercard",
+          "exp_month": 11,
+          "exp_year": 2027,
+          "fingerprint": "usAIVCv79MoOV13R",
+          "funding": "credit",
+          "generated_from": null,
+          "last4": "4444",
+          "networks": {
+            "available": [
+              "mastercard"
+            ],
+            "preferred": null
+          },
+          "regulated_status": "unregulated",
+          "three_d_secure_usage": {
+            "supported": true
+          },
+          "wallet": null
+        },
+        "created": 1794273437,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "livemode": false,
+        "metadata": {},
+        "shared_payment_granted_token": null,
+        "type": "card"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/v1/invoices",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q69_customer",
+            "field": "id"
+          }
+        },
+        "auto_advance": false,
+        "collection_method": "send_invoice",
+        "days_until_due": 30
+      },
+      "idempotency_key": null,
+      "binds_as": "send_invoice_invoice",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gXK8wvOOectLNhdbNV20",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 0,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 0,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "send_invoice",
+        "created": 1794273437,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": null,
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": 1796865437,
+        "effective_at": null,
+        "ending_balance": null,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": null,
+        "invoice_pdf": null,
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "total_count": 0,
+          "url": "/v1/invoices/in_1Ua3gXK8wvOOectLNhdbNV20/lines"
+        },
+        "livemode": false,
+        "metadata": {},
+        "next_payment_attempt": null,
+        "number": null,
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273437,
+        "period_start": 1794273437,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "auto"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "draft",
+        "status_transitions": {
+          "finalized_at": null,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 0,
+        "subtotal_excluding_tax": 0,
+        "test_clock": null,
+        "total": 0,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 0,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273437
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/v1/invoiceitems",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q69_customer",
+            "field": "id"
+          }
+        },
+        "invoice": {
+          "$ref": {
+            "step": "send_invoice_invoice",
+            "field": "id"
+          }
+        },
+        "amount": 4200,
+        "currency": "usd"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "ii_1Ua3gYK8wvOOectLrYThTnZ6",
+        "object": "invoiceitem",
+        "amount": 4200,
+        "currency": "usd",
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "date": 1794273438,
+        "description": null,
+        "discountable": true,
+        "discounts": [],
+        "frozen_fields": [],
+        "invoice": "in_1Ua3gXK8wvOOectLNhdbNV20",
+        "invoicing_rules": [],
+        "livemode": false,
+        "metadata": {},
+        "parent": null,
+        "period": {
+          "end": 1794273438,
+          "start": 1794273438
+        },
+        "pricing": {
+          "price_details": {
+            "price": "price_1Ua3gYK8wvOOectLm2m4wOQu",
+            "product": "prod_VbGCbo0FwkBMNq"
+          },
+          "type": "price_details",
+          "unit_amount_decimal": "4200"
+        },
+        "proration": false,
+        "quantity": 1,
+        "quantity_decimal": "1",
+        "tax_rates": [],
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/finalize",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "auto_advance": false
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gXK8wvOOectLNhdbNV20",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "send_invoice",
+        "created": 1794273437,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": null,
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": 1796865437,
+        "effective_at": 1794273438,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3gYK8wvOOectLuOOnXkcX",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gXK8wvOOectLNhdbNV20",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3gYK8wvOOectLrYThTnZ6",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273438,
+                "start": 1794273438
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3gYK8wvOOectLm2m4wOQu",
+                  "product": "prod_VbGCbo0FwkBMNq"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gXK8wvOOectLNhdbNV20/lines"
+        },
+        "livemode": false,
+        "metadata": {},
+        "next_payment_attempt": null,
+        "number": "354QXH59-0001",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273437,
+        "period_start": 1794273437,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273438,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273437
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "description": "updated desc"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Finalized invoices can't be updated in this way",
+          "param": "description",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "footer": "updated footer"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Finalized invoices can't be updated in this way",
+          "param": "footer",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "metadata": {
+          "po": "PO-1"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gXK8wvOOectLNhdbNV20",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "send_invoice",
+        "created": 1794273437,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": null,
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": 1796865437,
+        "effective_at": 1794273438,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3gYK8wvOOectLuOOnXkcX",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gXK8wvOOectLNhdbNV20",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3gYK8wvOOectLrYThTnZ6",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273438,
+                "start": 1794273438
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3gYK8wvOOectLm2m4wOQu",
+                  "product": "prod_VbGCbo0FwkBMNq"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gXK8wvOOectLNhdbNV20/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0001",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273437,
+        "period_start": 1794273437,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273438,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273437
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "default_payment_method": {
+          "$ref": {
+            "step": "mc",
+            "field": "id"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gXK8wvOOectLNhdbNV20",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "send_invoice",
+        "created": 1794273437,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": 1796865437,
+        "effective_at": 1794273438,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3gYK8wvOOectLuOOnXkcX",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gXK8wvOOectLNhdbNV20",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3gYK8wvOOectLrYThTnZ6",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273438,
+                "start": 1794273438
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3gYK8wvOOectLm2m4wOQu",
+                  "product": "prod_VbGCbo0FwkBMNq"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gXK8wvOOectLNhdbNV20/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0001",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273437,
+        "period_start": 1794273437,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273438,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273437
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "auto_advance": true
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gXK8wvOOectLNhdbNV20",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": true,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "send_invoice",
+        "created": 1794273437,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": 1796865437,
+        "effective_at": 1794273438,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3gYK8wvOOectLuOOnXkcX",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gXK8wvOOectLNhdbNV20",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3gYK8wvOOectLrYThTnZ6",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273438,
+                "start": 1794273438
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3gYK8wvOOectLm2m4wOQu",
+                  "product": "prod_VbGCbo0FwkBMNq"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gXK8wvOOectLNhdbNV20/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0001",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273437,
+        "period_start": 1794273437,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273438,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273437
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "auto_advance": false
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gXK8wvOOectLNhdbNV20",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "send_invoice",
+        "created": 1794273437,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": 1796865437,
+        "effective_at": 1794273438,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3gYK8wvOOectLuOOnXkcX",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gXK8wvOOectLNhdbNV20",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3gYK8wvOOectLrYThTnZ6",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273438,
+                "start": 1794273438
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3gYK8wvOOectLm2m4wOQu",
+                  "product": "prod_VbGCbo0FwkBMNq"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gXK8wvOOectLNhdbNV20/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0001",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273437,
+        "period_start": 1794273437,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273438,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273437
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "statement_descriptor": "PROBE CO"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gXK8wvOOectLNhdbNV20",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "send_invoice",
+        "created": 1794273437,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": 1796865437,
+        "effective_at": 1794273438,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3gYK8wvOOectLuOOnXkcX",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gXK8wvOOectLNhdbNV20",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3gYK8wvOOectLrYThTnZ6",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273438,
+                "start": 1794273438
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3gYK8wvOOectLm2m4wOQu",
+                  "product": "prod_VbGCbo0FwkBMNq"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gXK8wvOOectLNhdbNV20/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0001",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273437,
+        "period_start": 1794273437,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": "PROBE CO",
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273438,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273437
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "custom_fields": [
+          {
+            "name": "PO",
+            "value": "123"
+          }
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Finalized invoices can't be updated in this way",
+          "param": "custom_fields",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "collection_method": "charge_automatically"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This invoice is no longer a draft and cannot be updated.",
+          "param": "collection_method",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "days_until_due": 45
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This invoice is no longer a draft and cannot be updated.",
+          "param": "days_until_due",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "due_date": 1799456585
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This invoice is no longer a draft and cannot be updated.",
+          "param": "due_date",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "default_tax_rates": [
+          {
+            "$ref": {
+              "step": "txr",
+              "field": "id"
+            }
+          }
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Finalized invoices can't be updated in this way",
+          "param": "default_tax_rates",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "discounts": [
+          {
+            "coupon": "PROBE69D27A"
+          }
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Finalized invoices can't be updated in this way",
+          "param": "discounts",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "rendering": {
+          "pdf": {
+            "page_size": "letter"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gXK8wvOOectLNhdbNV20",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "send_invoice",
+        "created": 1794273437,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": 1796865437,
+        "effective_at": 1794273438,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3gYK8wvOOectLuOOnXkcX",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gXK8wvOOectLNhdbNV20",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3gYK8wvOOectLrYThTnZ6",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273438,
+                "start": 1794273438
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3gYK8wvOOectLm2m4wOQu",
+                  "product": "prod_VbGCbo0FwkBMNq"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gXK8wvOOectLNhdbNV20/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0001",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273437,
+        "period_start": 1794273437,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": "PROBE CO",
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273438,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273437
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "account_tax_ids": ""
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This invoice is no longer a draft and cannot be updated.",
+          "param": "merchant_tax_ids",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "shipping_details": {
+          "name": "X",
+          "address": {
+            "line1": "1 Main",
+            "country": "US"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This invoice is no longer a draft and cannot be updated.",
+          "param": "shipping_details_param",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "send_invoice_invoice",
+          "field": "id"
+        }
+      },
+      "params": {},
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gXK8wvOOectLNhdbNV20",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "send_invoice",
+        "created": 1794273437,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": 1796865437,
+        "effective_at": 1794273438,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3gYK8wvOOectLuOOnXkcX",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gXK8wvOOectLNhdbNV20",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3gYK8wvOOectLrYThTnZ6",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273438,
+                "start": 1794273438
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3gYK8wvOOectLm2m4wOQu",
+                  "product": "prod_VbGCbo0FwkBMNq"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gXK8wvOOectLNhdbNV20/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0001",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273437,
+        "period_start": 1794273437,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": "PROBE CO",
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273438,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273437
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/v1/invoices",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q69_customer",
+            "field": "id"
+          }
+        },
+        "auto_advance": false,
+        "collection_method": "charge_automatically"
+      },
+      "idempotency_key": null,
+      "binds_as": "charge_automatically_invoice",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 0,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 0,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273443,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": null,
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": null,
+        "ending_balance": null,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": null,
+        "invoice_pdf": null,
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "total_count": 0,
+          "url": "/v1/invoices/in_1Ua3gdK8wvOOectLP41ZpyBT/lines"
+        },
+        "livemode": false,
+        "metadata": {},
+        "next_payment_attempt": null,
+        "number": null,
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273443,
+        "period_start": 1794273443,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "auto"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "draft",
+        "status_transitions": {
+          "finalized_at": null,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 0,
+        "subtotal_excluding_tax": 0,
+        "test_clock": null,
+        "total": 0,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 0,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273443
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/v1/invoiceitems",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q69_customer",
+            "field": "id"
+          }
+        },
+        "invoice": {
+          "$ref": {
+            "step": "charge_automatically_invoice",
+            "field": "id"
+          }
+        },
+        "amount": 4200,
+        "currency": "usd"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "ii_1Ua3geK8wvOOectLKBa8uAUG",
+        "object": "invoiceitem",
+        "amount": 4200,
+        "currency": "usd",
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "date": 1794273444,
+        "description": null,
+        "discountable": true,
+        "discounts": [],
+        "frozen_fields": [],
+        "invoice": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+        "invoicing_rules": [],
+        "livemode": false,
+        "metadata": {},
+        "parent": null,
+        "period": {
+          "end": 1794273444,
+          "start": 1794273444
+        },
+        "pricing": {
+          "price_details": {
+            "price": "price_1Ua3geK8wvOOectLUUhLje1v",
+            "product": "prod_VbGDrrSvgY5C28"
+          },
+          "type": "price_details",
+          "unit_amount_decimal": "4200"
+        },
+        "proration": false,
+        "quantity": 1,
+        "quantity_decimal": "1",
+        "tax_rates": [],
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}/finalize",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "auto_advance": false
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273443,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": null,
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": 1794273444,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3geK8wvOOectLpykzmfKu",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3geK8wvOOectLKBa8uAUG",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273444,
+                "start": 1794273444
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3geK8wvOOectLUUhLje1v",
+                  "product": "prod_VbGDrrSvgY5C28"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gdK8wvOOectLP41ZpyBT/lines"
+        },
+        "livemode": false,
+        "metadata": {},
+        "next_payment_attempt": null,
+        "number": "354QXH59-0002",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273443,
+        "period_start": 1794273443,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273444,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273443
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "description": "updated desc"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Finalized invoices can't be updated in this way",
+          "param": "description",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "footer": "updated footer"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Finalized invoices can't be updated in this way",
+          "param": "footer",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "metadata": {
+          "po": "PO-1"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273443,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": null,
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": 1794273444,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3geK8wvOOectLpykzmfKu",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3geK8wvOOectLKBa8uAUG",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273444,
+                "start": 1794273444
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3geK8wvOOectLUUhLje1v",
+                  "product": "prod_VbGDrrSvgY5C28"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gdK8wvOOectLP41ZpyBT/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0002",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273443,
+        "period_start": 1794273443,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273444,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273443
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "default_payment_method": {
+          "$ref": {
+            "step": "mc",
+            "field": "id"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273443,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": 1794273444,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3geK8wvOOectLpykzmfKu",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3geK8wvOOectLKBa8uAUG",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273444,
+                "start": 1794273444
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3geK8wvOOectLUUhLje1v",
+                  "product": "prod_VbGDrrSvgY5C28"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gdK8wvOOectLP41ZpyBT/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0002",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273443,
+        "period_start": 1794273443,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273444,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273443
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "auto_advance": true
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": true,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273443,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": 1794273444,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3geK8wvOOectLpykzmfKu",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3geK8wvOOectLKBa8uAUG",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273444,
+                "start": 1794273444
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3geK8wvOOectLUUhLje1v",
+                  "product": "prod_VbGDrrSvgY5C28"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gdK8wvOOectLP41ZpyBT/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": 1794277043,
+        "number": "354QXH59-0002",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273443,
+        "period_start": 1794273443,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273444,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273443
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "auto_advance": false
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273443,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": 1794273444,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3geK8wvOOectLpykzmfKu",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3geK8wvOOectLKBa8uAUG",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273444,
+                "start": 1794273444
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3geK8wvOOectLUUhLje1v",
+                  "product": "prod_VbGDrrSvgY5C28"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gdK8wvOOectLP41ZpyBT/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0002",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273443,
+        "period_start": 1794273443,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273444,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273443
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "statement_descriptor": "PROBE CO"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273443,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": 1794273444,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3geK8wvOOectLpykzmfKu",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3geK8wvOOectLKBa8uAUG",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273444,
+                "start": 1794273444
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3geK8wvOOectLUUhLje1v",
+                  "product": "prod_VbGDrrSvgY5C28"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gdK8wvOOectLP41ZpyBT/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0002",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273443,
+        "period_start": 1794273443,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": "PROBE CO",
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273444,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273443
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "custom_fields": [
+          {
+            "name": "PO",
+            "value": "123"
+          }
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Finalized invoices can't be updated in this way",
+          "param": "custom_fields",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "collection_method": "send_invoice"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This invoice is no longer a draft and cannot be updated.",
+          "param": "collection_method",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "days_until_due": 45
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This invoice is no longer a draft and cannot be updated.",
+          "param": "days_until_due",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "due_date": 1799456591
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This invoice is no longer a draft and cannot be updated.",
+          "param": "due_date",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "default_tax_rates": [
+          {
+            "$ref": {
+              "step": "txr",
+              "field": "id"
+            }
+          }
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Finalized invoices can't be updated in this way",
+          "param": "default_tax_rates",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "discounts": [
+          {
+            "coupon": "PROBE69D27A"
+          }
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Finalized invoices can't be updated in this way",
+          "param": "discounts",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "rendering": {
+          "pdf": {
+            "page_size": "letter"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273443,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": 1794273444,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3geK8wvOOectLpykzmfKu",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3geK8wvOOectLKBa8uAUG",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273444,
+                "start": 1794273444
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3geK8wvOOectLUUhLje1v",
+                  "product": "prod_VbGDrrSvgY5C28"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gdK8wvOOectLP41ZpyBT/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0002",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273443,
+        "period_start": 1794273443,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": "PROBE CO",
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273444,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273443
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "account_tax_ids": ""
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This invoice is no longer a draft and cannot be updated.",
+          "param": "merchant_tax_ids",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {
+        "shipping_details": {
+          "name": "X",
+          "address": {
+            "line1": "1 Main",
+            "country": "US"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This invoice is no longer a draft and cannot be updated.",
+          "param": "shipping_details_param",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "charge_automatically_invoice",
+          "field": "id"
+        }
+      },
+      "params": {},
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 4200,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 4200,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273443,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGCYXQLpC56v8",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q69@conformance.stripeapi.invalid",
+        "customer_name": "Probe q69",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": "pm_1Ua3gXK8wvOOectLoaJ1gg8s",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": 1794273444,
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "<redacted:hosted_invoice_url>",
+        "invoice_pdf": "<redacted:invoice_pdf>",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3geK8wvOOectLpykzmfKu",
+              "object": "line_item",
+              "amount": 4200,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gdK8wvOOectLP41ZpyBT",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3geK8wvOOectLKBa8uAUG",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273444,
+                "start": 1794273444
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3geK8wvOOectLUUhLje1v",
+                  "product": "prod_VbGDrrSvgY5C28"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "4200"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 4200,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gdK8wvOOectLP41ZpyBT/lines"
+        },
+        "livemode": false,
+        "metadata": {
+          "po": "PO-1"
+        },
+        "next_payment_attempt": null,
+        "number": "354QXH59-0002",
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273443,
+        "period_start": 1794273443,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "letter"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": "PROBE CO",
+        "status": "open",
+        "status_transitions": {
+          "finalized_at": 1794273444,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 4200,
+        "subtotal_excluding_tax": 4200,
+        "test_clock": null,
+        "total": 4200,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 4200,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273443
+      }
+    }
+  ]
+}

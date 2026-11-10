@@ -86,10 +86,12 @@ def conformance_cassettes(directory: Path = CASSETTES) -> list[Path]:
 
 
 def test_scenario_registry_has_no_orphans() -> None:
-    """Every curated `sNN_*.py` has its `NN_*.json`, and every conformance
+    """Every curated `sNN_*.py` has its `NN_*.json`, every D-027 row scenario
+    (`qNN_*.py`, `d027_*.py`) its same-named cassette, and every conformance
     cassette has its scenario module — a cassette without a script cannot be
     drift-checked, and a script without a cassette replays nothing."""
     modules = {stem[1:] for stem in registry().values() if stem.startswith("s")}
+    modules |= {stem for stem in registry().values() if stem.startswith(("q", "d027_"))}
     cassettes = {p.stem for p in conformance_cassettes()}
     assert modules == cassettes, (
         f"scenario modules without cassettes: {sorted(modules - cassettes)}; "

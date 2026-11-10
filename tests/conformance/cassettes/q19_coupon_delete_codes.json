@@ -1,0 +1,275 @@
+{
+  "scenario": "q19_coupon_delete_codes",
+  "description": "Q-19: coupon with a promotion code; delete the coupon; read the code; create the same code text on a new coupon; try to reactivate the archived code.",
+  "recorded_at": "2026-11-10T01:16:48+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/coupons",
+      "path_refs": {},
+      "params": {
+        "id": "PROBE19D27A",
+        "percent_off": 15,
+        "duration": "forever"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "PROBE19D27A",
+        "object": "coupon",
+        "amount_off": null,
+        "created": 1794273408,
+        "currency": null,
+        "duration": "forever",
+        "duration_in_months": null,
+        "livemode": false,
+        "max_redemptions": null,
+        "metadata": {},
+        "name": null,
+        "percent_off": 15.0,
+        "redeem_by": null,
+        "times_redeemed": 0,
+        "valid": true
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/promotion_codes",
+      "path_refs": {},
+      "params": {
+        "promotion": {
+          "type": "coupon",
+          "coupon": "PROBE19D27A"
+        },
+        "code": "LEAKYD27A"
+      },
+      "idempotency_key": null,
+      "binds_as": "promo",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "promo_1Ua3g4K8wvOOectLyf1BK75u",
+        "object": "promotion_code",
+        "active": true,
+        "code": "LEAKYD27A",
+        "created": 1794273408,
+        "customer": null,
+        "customer_account": null,
+        "expires_at": null,
+        "livemode": false,
+        "max_redemptions": null,
+        "metadata": {},
+        "promotion": {
+          "coupon": "PROBE19D27A",
+          "type": "coupon"
+        },
+        "restrictions": {
+          "first_time_transaction": false,
+          "minimum_amount": null,
+          "minimum_amount_currency": null
+        },
+        "times_redeemed": 0
+      }
+    },
+    {
+      "seq": 2,
+      "method": "DELETE",
+      "path": "/v1/coupons/PROBE19D27A",
+      "path_refs": {},
+      "params": {},
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "PROBE19D27A",
+        "object": "coupon",
+        "deleted": true
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/v1/promotion_codes/{promo}",
+      "path_refs": {
+        "promo": {
+          "step": "promo",
+          "field": "id"
+        }
+      },
+      "params": {},
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "promo_1Ua3g4K8wvOOectLyf1BK75u",
+        "object": "promotion_code",
+        "active": false,
+        "code": "LEAKYD27A",
+        "created": 1794273408,
+        "customer": null,
+        "customer_account": null,
+        "expires_at": null,
+        "livemode": false,
+        "max_redemptions": null,
+        "metadata": {},
+        "promotion": {
+          "coupon": "PROBE19D27A",
+          "type": "coupon"
+        },
+        "restrictions": {
+          "first_time_transaction": false,
+          "minimum_amount": null,
+          "minimum_amount_currency": null
+        },
+        "times_redeemed": 0
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/v1/promotion_codes",
+      "path_refs": {},
+      "params": {
+        "code": "LEAKYD27A"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "object": "list",
+        "data": [
+          {
+            "id": "promo_1Ua3g4K8wvOOectLyf1BK75u",
+            "object": "promotion_code",
+            "active": false,
+            "code": "LEAKYD27A",
+            "created": 1794273408,
+            "customer": null,
+            "customer_account": null,
+            "expires_at": null,
+            "livemode": false,
+            "max_redemptions": null,
+            "metadata": {},
+            "promotion": {
+              "coupon": "PROBE19D27A",
+              "type": "coupon"
+            },
+            "restrictions": {
+              "first_time_transaction": false,
+              "minimum_amount": null,
+              "minimum_amount_currency": null
+            },
+            "times_redeemed": 0
+          }
+        ],
+        "has_more": false,
+        "url": "/v1/promotion_codes"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/v1/coupons",
+      "path_refs": {},
+      "params": {
+        "id": "PROBE19D27AB",
+        "percent_off": 15,
+        "duration": "forever"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "PROBE19D27AB",
+        "object": "coupon",
+        "amount_off": null,
+        "created": 1794273408,
+        "currency": null,
+        "duration": "forever",
+        "duration_in_months": null,
+        "livemode": false,
+        "max_redemptions": null,
+        "metadata": {},
+        "name": null,
+        "percent_off": 15.0,
+        "redeem_by": null,
+        "times_redeemed": 0,
+        "valid": true
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/v1/promotion_codes",
+      "path_refs": {},
+      "params": {
+        "promotion": {
+          "type": "coupon",
+          "coupon": "PROBE19D27AB"
+        },
+        "code": "LEAKYD27A"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "promo_1Ua3g4K8wvOOectLYyeyZoAD",
+        "object": "promotion_code",
+        "active": true,
+        "code": "LEAKYD27A",
+        "created": 1794273408,
+        "customer": null,
+        "customer_account": null,
+        "expires_at": null,
+        "livemode": false,
+        "max_redemptions": null,
+        "metadata": {},
+        "promotion": {
+          "coupon": "PROBE19D27AB",
+          "type": "coupon"
+        },
+        "restrictions": {
+          "first_time_transaction": false,
+          "minimum_amount": null,
+          "minimum_amount_currency": null
+        },
+        "times_redeemed": 0
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/v1/promotion_codes/{promo}",
+      "path_refs": {
+        "promo": {
+          "step": "promo",
+          "field": "id"
+        }
+      },
+      "params": {
+        "active": true
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "This promotion code's coupon is no longer valid, so the code can't be reactivated. Create a new coupon and promotion code instead.",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}

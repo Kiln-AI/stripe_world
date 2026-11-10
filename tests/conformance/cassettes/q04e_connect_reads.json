@@ -1,0 +1,66 @@
+{
+  "scenario": "q04e_connect_reads",
+  "description": "Q-04e: GET /v1/accounts, /v1/transfers, /v1/application_fees. Reads of a specific account id carry acct_ ids (refused by the recorder) or echo a masked key, so they are in log/q04e.jsonl only.",
+  "recorded_at": "2026-11-10T01:16:23+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "GET",
+      "path": "/v1/accounts",
+      "path_refs": {},
+      "params": {
+        "limit": 3
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "object": "list",
+        "data": [],
+        "has_more": false,
+        "url": "/v1/accounts"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/v1/transfers",
+      "path_refs": {},
+      "params": {
+        "limit": 3
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "object": "list",
+        "data": [],
+        "has_more": false,
+        "url": "/v1/transfers"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/v1/application_fees",
+      "path_refs": {},
+      "params": {
+        "limit": 3
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "object": "list",
+        "count": 0,
+        "data": [],
+        "has_more": false,
+        "url": "/v1/application_fees"
+      }
+    }
+  ]
+}

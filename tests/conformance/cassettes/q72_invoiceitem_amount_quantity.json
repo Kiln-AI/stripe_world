@@ -1,0 +1,676 @@
+{
+  "scenario": "q72_invoiceitem_amount_quantity",
+  "description": "Q-72 / Q-17j: invoice items with amount=1000+quantity=3, unit_amount_decimal=1000+quantity=3, and bare unit_amount=1000+quantity=2; then the invoice.",
+  "recorded_at": "2026-11-10T01:17:34+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/payment_methods",
+      "path_refs": {},
+      "params": {
+        "type": "card",
+        "card": {
+          "token": "tok_visa"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "q72_pm",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pm_1Ua3gmK8wvOOectLRi8gTc6I",
+        "object": "payment_method",
+        "allow_redisplay": "unspecified",
+        "billing_details": {
+          "address": {
+            "city": null,
+            "country": null,
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "state": null
+          },
+          "email": null,
+          "name": null,
+          "phone": null,
+          "tax_id": null
+        },
+        "card": {
+          "brand": "visa",
+          "checks": {
+            "address_line1_check": null,
+            "address_postal_code_check": null,
+            "cvc_check": "unchecked"
+          },
+          "country": "US",
+          "display_brand": "visa",
+          "exp_month": 11,
+          "exp_year": 2027,
+          "fingerprint": "JT6KWPxfDVjDKolV",
+          "funding": "credit",
+          "generated_from": null,
+          "last4": "4242",
+          "networks": {
+            "available": [
+              "visa"
+            ],
+            "preferred": null
+          },
+          "regulated_status": "unregulated",
+          "three_d_secure_usage": {
+            "supported": true
+          },
+          "wallet": null
+        },
+        "created": 1794273452,
+        "customer": null,
+        "customer_account": null,
+        "livemode": false,
+        "metadata": {},
+        "shared_payment_granted_token": null,
+        "type": "card"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/customers",
+      "path_refs": {},
+      "params": {
+        "email": "q72@conformance.stripeapi.invalid",
+        "name": "Probe q72"
+      },
+      "idempotency_key": null,
+      "binds_as": "q72_customer",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGDHbc34lIPPn",
+        "object": "customer",
+        "address": null,
+        "balance": 0,
+        "created": 1794273452,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q72@conformance.stripeapi.invalid",
+        "invoice_prefix": "S0HK4VSG",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q72",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/v1/payment_methods/{pm}/attach",
+      "path_refs": {
+        "pm": {
+          "step": "q72_pm",
+          "field": "id"
+        }
+      },
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q72_customer",
+            "field": "id"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pm_1Ua3gmK8wvOOectLRi8gTc6I",
+        "object": "payment_method",
+        "allow_redisplay": "unspecified",
+        "billing_details": {
+          "address": {
+            "city": null,
+            "country": null,
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "state": null
+          },
+          "email": null,
+          "name": null,
+          "phone": null,
+          "tax_id": null
+        },
+        "card": {
+          "brand": "visa",
+          "checks": {
+            "address_line1_check": null,
+            "address_postal_code_check": null,
+            "cvc_check": "pass"
+          },
+          "country": "US",
+          "display_brand": "visa",
+          "exp_month": 11,
+          "exp_year": 2027,
+          "fingerprint": "JT6KWPxfDVjDKolV",
+          "funding": "credit",
+          "generated_from": null,
+          "last4": "4242",
+          "networks": {
+            "available": [
+              "visa"
+            ],
+            "preferred": null
+          },
+          "regulated_status": "unregulated",
+          "three_d_secure_usage": {
+            "supported": true
+          },
+          "wallet": null
+        },
+        "created": 1794273452,
+        "customer": "cus_VbGDHbc34lIPPn",
+        "customer_account": null,
+        "livemode": false,
+        "metadata": {},
+        "shared_payment_granted_token": null,
+        "type": "card"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/v1/customers/{customer}",
+      "path_refs": {
+        "customer": {
+          "step": "q72_customer",
+          "field": "id"
+        }
+      },
+      "params": {
+        "invoice_settings": {
+          "default_payment_method": {
+            "$ref": {
+              "step": "q72_pm",
+              "field": "id"
+            }
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGDHbc34lIPPn",
+        "object": "customer",
+        "address": null,
+        "balance": 0,
+        "created": 1794273452,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q72@conformance.stripeapi.invalid",
+        "invoice_prefix": "S0HK4VSG",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": "pm_1Ua3gmK8wvOOectLRi8gTc6I",
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q72",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/v1/invoices",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q72_customer",
+            "field": "id"
+          }
+        },
+        "auto_advance": false
+      },
+      "idempotency_key": null,
+      "binds_as": "invoice",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gnK8wvOOectLv63DJ3Rr",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 0,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 0,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273453,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGDHbc34lIPPn",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q72@conformance.stripeapi.invalid",
+        "customer_name": "Probe q72",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": null,
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": null,
+        "ending_balance": null,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": null,
+        "invoice_pdf": null,
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "total_count": 0,
+          "url": "/v1/invoices/in_1Ua3gnK8wvOOectLv63DJ3Rr/lines"
+        },
+        "livemode": false,
+        "metadata": {},
+        "next_payment_attempt": null,
+        "number": null,
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273453,
+        "period_start": 1794273453,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "auto"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "draft",
+        "status_transitions": {
+          "finalized_at": null,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 0,
+        "subtotal_excluding_tax": 0,
+        "test_clock": null,
+        "total": 0,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 0,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273453
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/v1/invoiceitems",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q72_customer",
+            "field": "id"
+          }
+        },
+        "invoice": {
+          "$ref": {
+            "step": "invoice",
+            "field": "id"
+          }
+        },
+        "currency": "usd",
+        "amount": 1000,
+        "quantity": 3
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "You may only specify one of these parameters: amount, quantity.",
+          "param": "amount",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/v1/invoiceitems",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q72_customer",
+            "field": "id"
+          }
+        },
+        "invoice": {
+          "$ref": {
+            "step": "invoice",
+            "field": "id"
+          }
+        },
+        "currency": "usd",
+        "unit_amount_decimal": "1000",
+        "quantity": 3
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "ii_1Ua3goK8wvOOectLajaj8DgU",
+        "object": "invoiceitem",
+        "amount": 3000,
+        "currency": "usd",
+        "customer": "cus_VbGDHbc34lIPPn",
+        "customer_account": null,
+        "date": 1794273454,
+        "description": null,
+        "discountable": true,
+        "discounts": [],
+        "frozen_fields": [],
+        "invoice": "in_1Ua3gnK8wvOOectLv63DJ3Rr",
+        "invoicing_rules": [],
+        "livemode": false,
+        "metadata": {},
+        "parent": null,
+        "period": {
+          "end": 1794273454,
+          "start": 1794273454
+        },
+        "pricing": {
+          "price_details": {
+            "price": "price_1Ua3goK8wvOOectLZNceGDCM",
+            "product": "prod_VbGDMlYJEj8b8f"
+          },
+          "type": "price_details",
+          "unit_amount_decimal": "1000"
+        },
+        "proration": false,
+        "quantity": 3,
+        "quantity_decimal": "3",
+        "tax_rates": [],
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/v1/invoiceitems",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q72_customer",
+            "field": "id"
+          }
+        },
+        "invoice": {
+          "$ref": {
+            "step": "invoice",
+            "field": "id"
+          }
+        },
+        "currency": "usd",
+        "unit_amount": 1000,
+        "quantity": 2
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "code": "parameter_unknown",
+          "doc_url": "https://stripe.com/docs/error-codes/parameter-unknown",
+          "message": "Received unknown parameter: unit_amount. Did you mean unit_amount_decimal?",
+          "param": "unit_amount",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/v1/invoices/{invoice}",
+      "path_refs": {
+        "invoice": {
+          "step": "invoice",
+          "field": "id"
+        }
+      },
+      "params": {},
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "in_1Ua3gnK8wvOOectLv63DJ3Rr",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Test sandbox",
+        "account_tax_ids": null,
+        "amount_due": 3000,
+        "amount_overpaid": 0,
+        "amount_paid": 0,
+        "amount_remaining": 3000,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 0,
+        "attempted": false,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "manual",
+        "collection_method": "charge_automatically",
+        "created": 1794273453,
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_VbGDHbc34lIPPn",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "q72@conformance.stripeapi.invalid",
+        "customer_name": "Probe q72",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": null,
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": null,
+        "ending_balance": null,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": null,
+        "invoice_pdf": null,
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_1Ua3goK8wvOOectLvmE9wHRv",
+              "object": "line_item",
+              "amount": 3000,
+              "currency": "usd",
+              "description": null,
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_1Ua3gnK8wvOOectLv63DJ3Rr",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": {
+                  "invoice_item": "ii_1Ua3goK8wvOOectLajaj8DgU",
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": null
+                },
+                "subscription_item_details": null,
+                "type": "invoice_item_details"
+              },
+              "period": {
+                "end": 1794273454,
+                "start": 1794273454
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_1Ua3goK8wvOOectLZNceGDCM",
+                  "product": "prod_VbGDMlYJEj8b8f"
+                },
+                "type": "price_details",
+                "unit_amount_decimal": "1000"
+              },
+              "quantity": 3,
+              "quantity_decimal": "3",
+              "subtotal": 3000,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "/v1/invoices/in_1Ua3gnK8wvOOectLv63DJ3Rr/lines"
+        },
+        "livemode": false,
+        "metadata": {},
+        "next_payment_attempt": null,
+        "number": null,
+        "on_behalf_of": null,
+        "parent": null,
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": null,
+          "payment_method_types": null
+        },
+        "period_end": 1794273453,
+        "period_start": 1794273453,
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": {
+          "amount_tax_display": null,
+          "pdf": {
+            "page_size": "auto"
+          },
+          "template": null,
+          "template_version": null
+        },
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "draft",
+        "status_transitions": {
+          "finalized_at": null,
+          "marked_uncollectible_at": null,
+          "paid_at": null,
+          "voided_at": null
+        },
+        "subtotal": 3000,
+        "subtotal_excluding_tax": 3000,
+        "test_clock": null,
+        "total": 3000,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 3000,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": 1794273453
+      }
+    }
+  ]
+}

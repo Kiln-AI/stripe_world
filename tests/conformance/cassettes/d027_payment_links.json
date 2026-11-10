@@ -1,0 +1,818 @@
+{
+  "scenario": "d027_payment_links",
+  "description": "Q-04a: a one-time price; a payment link with 2 of it; retrieve; its line items; update the line's quantity, then deactivate; list active=false; a recurring link; an unknown price.",
+  "recorded_at": "2026-11-10T01:39:43+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/products",
+      "path_refs": {},
+      "params": {
+        "name": "Probe link product"
+      },
+      "idempotency_key": null,
+      "binds_as": "prod",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "prod_VbGZsTG4jwSF6x",
+        "object": "product",
+        "active": true,
+        "attributes": [],
+        "created": 1794274782,
+        "default_price": null,
+        "description": null,
+        "images": [],
+        "livemode": false,
+        "marketing_features": [],
+        "metadata": {},
+        "name": "Probe link product",
+        "package_dimensions": null,
+        "shippable": null,
+        "statement_descriptor": null,
+        "tax_code": null,
+        "tax_details": null,
+        "type": "service",
+        "unit_label": null,
+        "updated": 1794274782,
+        "url": null
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/prices",
+      "path_refs": {},
+      "params": {
+        "product": {
+          "$ref": {
+            "step": "prod",
+            "field": "id"
+          }
+        },
+        "currency": "usd",
+        "unit_amount": 1200
+      },
+      "idempotency_key": null,
+      "binds_as": "once",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "price_1Ua42EK8wvOOectLdqP0Oi0s",
+        "object": "price",
+        "active": true,
+        "billing_scheme": "per_unit",
+        "created": 1794274782,
+        "currency": "usd",
+        "custom_unit_amount": null,
+        "livemode": false,
+        "lookup_key": null,
+        "metadata": {},
+        "nickname": null,
+        "product": "prod_VbGZsTG4jwSF6x",
+        "recurring": null,
+        "tax_behavior": "unspecified",
+        "tiers_mode": null,
+        "transform_quantity": null,
+        "type": "one_time",
+        "unit_amount": 1200,
+        "unit_amount_decimal": "1200"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/v1/payment_links",
+      "path_refs": {},
+      "params": {
+        "line_items": [
+          {
+            "price": {
+              "$ref": {
+                "step": "once",
+                "field": "id"
+              }
+            },
+            "quantity": 2
+          }
+        ],
+        "metadata": {
+          "src": "d027"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "link",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "plink_1Ua42EK8wvOOectLtIvoGGEB",
+        "object": "payment_link",
+        "active": true,
+        "after_completion": {
+          "hosted_confirmation": {
+            "custom_message": null
+          },
+          "type": "hosted_confirmation"
+        },
+        "allow_promotion_codes": false,
+        "application": null,
+        "application_fee_amount": null,
+        "application_fee_percent": null,
+        "automatic_tax": {
+          "enabled": false,
+          "liability": null
+        },
+        "billing_address_collection": "auto",
+        "consent_collection": null,
+        "currency": "usd",
+        "custom_fields": [],
+        "custom_text": {
+          "after_submit": null,
+          "shipping_address": null,
+          "submit": null,
+          "terms_of_service_acceptance": null
+        },
+        "customer_creation": "if_required",
+        "inactive_message": null,
+        "invoice_creation": {
+          "enabled": false,
+          "invoice_data": {
+            "account_tax_ids": null,
+            "custom_fields": null,
+            "description": null,
+            "footer": null,
+            "issuer": null,
+            "metadata": {},
+            "rendering_options": null
+          }
+        },
+        "livemode": false,
+        "managed_payments": {
+          "enabled": false
+        },
+        "metadata": {
+          "src": "d027"
+        },
+        "on_behalf_of": null,
+        "payment_intent_data": null,
+        "payment_method_collection": "if_required",
+        "payment_method_options": null,
+        "payment_method_types": null,
+        "phone_number_collection": {
+          "enabled": false
+        },
+        "restrictions": null,
+        "shipping_address_collection": null,
+        "shipping_options": [],
+        "submit_type": "auto",
+        "subscription_data": null,
+        "tax_id_collection": {
+          "enabled": false,
+          "required": "never"
+        },
+        "transfer_data": null,
+        "url": "https://buy.stripe.com/test_eVqdRa4B59MucLS0GB9Ve00"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/v1/payment_links/{payment_link}",
+      "path_refs": {
+        "payment_link": {
+          "step": "link",
+          "field": "id"
+        }
+      },
+      "params": {},
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "plink_1Ua42EK8wvOOectLtIvoGGEB",
+        "object": "payment_link",
+        "active": true,
+        "after_completion": {
+          "hosted_confirmation": {
+            "custom_message": null
+          },
+          "type": "hosted_confirmation"
+        },
+        "allow_promotion_codes": false,
+        "application": null,
+        "application_fee_amount": null,
+        "application_fee_percent": null,
+        "automatic_tax": {
+          "enabled": false,
+          "liability": null
+        },
+        "billing_address_collection": "auto",
+        "consent_collection": null,
+        "currency": "usd",
+        "custom_fields": [],
+        "custom_text": {
+          "after_submit": null,
+          "shipping_address": null,
+          "submit": null,
+          "terms_of_service_acceptance": null
+        },
+        "customer_creation": "if_required",
+        "inactive_message": null,
+        "invoice_creation": {
+          "enabled": false,
+          "invoice_data": {
+            "account_tax_ids": null,
+            "custom_fields": null,
+            "description": null,
+            "footer": null,
+            "issuer": null,
+            "metadata": {},
+            "rendering_options": null
+          }
+        },
+        "livemode": false,
+        "managed_payments": {
+          "enabled": false
+        },
+        "metadata": {
+          "src": "d027"
+        },
+        "on_behalf_of": null,
+        "payment_intent_data": null,
+        "payment_method_collection": "if_required",
+        "payment_method_options": null,
+        "payment_method_types": null,
+        "phone_number_collection": {
+          "enabled": false
+        },
+        "restrictions": null,
+        "shipping_address_collection": null,
+        "shipping_options": [],
+        "submit_type": "auto",
+        "subscription_data": null,
+        "tax_id_collection": {
+          "enabled": false,
+          "required": "never"
+        },
+        "transfer_data": null,
+        "url": "https://buy.stripe.com/test_eVqdRa4B59MucLS0GB9Ve00"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/v1/payment_links/{payment_link}/line_items",
+      "path_refs": {
+        "payment_link": {
+          "step": "link",
+          "field": "id"
+        }
+      },
+      "params": {},
+      "idempotency_key": null,
+      "binds_as": "items",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "object": "list",
+        "data": [
+          {
+            "id": "li_VbGZ2Vdm5eJZvp",
+            "object": "item",
+            "adjustable_quantity": null,
+            "amount_discount": 0,
+            "amount_subtotal": 2400,
+            "amount_tax": 0,
+            "amount_total": 2400,
+            "currency": "usd",
+            "description": "Probe link product",
+            "metadata": null,
+            "price": {
+              "id": "price_1Ua42EK8wvOOectLdqP0Oi0s",
+              "object": "price",
+              "active": true,
+              "billing_scheme": "per_unit",
+              "created": 1794274782,
+              "currency": "usd",
+              "custom_unit_amount": null,
+              "livemode": false,
+              "lookup_key": null,
+              "metadata": {},
+              "nickname": null,
+              "product": "prod_VbGZsTG4jwSF6x",
+              "recurring": null,
+              "tax_behavior": "unspecified",
+              "tiers_mode": null,
+              "transform_quantity": null,
+              "type": "one_time",
+              "unit_amount": 1200,
+              "unit_amount_decimal": "1200"
+            },
+            "quantity": 2
+          }
+        ],
+        "has_more": false,
+        "url": "/v1/payment_links/plink_1Ua42EK8wvOOectLtIvoGGEB/line_items"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/v1/payment_links/{payment_link}",
+      "path_refs": {
+        "payment_link": {
+          "step": "link",
+          "field": "id"
+        }
+      },
+      "params": {
+        "line_items": [
+          {
+            "id": {
+              "$ref": {
+                "step": "items",
+                "field": "data[0].id"
+              }
+            },
+            "quantity": 3
+          }
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "plink_1Ua42EK8wvOOectLtIvoGGEB",
+        "object": "payment_link",
+        "active": true,
+        "after_completion": {
+          "hosted_confirmation": {
+            "custom_message": null
+          },
+          "type": "hosted_confirmation"
+        },
+        "allow_promotion_codes": false,
+        "application": null,
+        "application_fee_amount": null,
+        "application_fee_percent": null,
+        "automatic_tax": {
+          "enabled": false,
+          "liability": null
+        },
+        "billing_address_collection": "auto",
+        "consent_collection": null,
+        "currency": "usd",
+        "custom_fields": [],
+        "custom_text": {
+          "after_submit": null,
+          "shipping_address": null,
+          "submit": null,
+          "terms_of_service_acceptance": null
+        },
+        "customer_creation": "if_required",
+        "inactive_message": null,
+        "invoice_creation": {
+          "enabled": false,
+          "invoice_data": {
+            "account_tax_ids": null,
+            "custom_fields": null,
+            "description": null,
+            "footer": null,
+            "issuer": null,
+            "metadata": {},
+            "rendering_options": null
+          }
+        },
+        "livemode": false,
+        "managed_payments": {
+          "enabled": false
+        },
+        "metadata": {
+          "src": "d027"
+        },
+        "on_behalf_of": null,
+        "payment_intent_data": null,
+        "payment_method_collection": "if_required",
+        "payment_method_options": null,
+        "payment_method_types": null,
+        "phone_number_collection": {
+          "enabled": false
+        },
+        "restrictions": null,
+        "shipping_address_collection": null,
+        "shipping_options": [],
+        "submit_type": "auto",
+        "subscription_data": null,
+        "tax_id_collection": {
+          "enabled": false,
+          "required": "never"
+        },
+        "transfer_data": null,
+        "url": "https://buy.stripe.com/test_eVqdRa4B59MucLS0GB9Ve00"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/v1/payment_links/{payment_link}",
+      "path_refs": {
+        "payment_link": {
+          "step": "link",
+          "field": "id"
+        }
+      },
+      "params": {
+        "active": false
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "plink_1Ua42EK8wvOOectLtIvoGGEB",
+        "object": "payment_link",
+        "active": false,
+        "after_completion": {
+          "hosted_confirmation": {
+            "custom_message": null
+          },
+          "type": "hosted_confirmation"
+        },
+        "allow_promotion_codes": false,
+        "application": null,
+        "application_fee_amount": null,
+        "application_fee_percent": null,
+        "automatic_tax": {
+          "enabled": false,
+          "liability": null
+        },
+        "billing_address_collection": "auto",
+        "consent_collection": null,
+        "currency": "usd",
+        "custom_fields": [],
+        "custom_text": {
+          "after_submit": null,
+          "shipping_address": null,
+          "submit": null,
+          "terms_of_service_acceptance": null
+        },
+        "customer_creation": "if_required",
+        "inactive_message": null,
+        "invoice_creation": {
+          "enabled": false,
+          "invoice_data": {
+            "account_tax_ids": null,
+            "custom_fields": null,
+            "description": null,
+            "footer": null,
+            "issuer": null,
+            "metadata": {},
+            "rendering_options": null
+          }
+        },
+        "livemode": false,
+        "managed_payments": {
+          "enabled": false
+        },
+        "metadata": {
+          "src": "d027"
+        },
+        "on_behalf_of": null,
+        "payment_intent_data": null,
+        "payment_method_collection": "if_required",
+        "payment_method_options": null,
+        "payment_method_types": null,
+        "phone_number_collection": {
+          "enabled": false
+        },
+        "restrictions": null,
+        "shipping_address_collection": null,
+        "shipping_options": [],
+        "submit_type": "auto",
+        "subscription_data": null,
+        "tax_id_collection": {
+          "enabled": false,
+          "required": "never"
+        },
+        "transfer_data": null,
+        "url": "https://buy.stripe.com/test_eVqdRa4B59MucLS0GB9Ve00"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/v1/payment_links",
+      "path_refs": {},
+      "params": {
+        "active": false,
+        "limit": 1
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "object": "list",
+        "data": [
+          {
+            "id": "plink_1Ua42EK8wvOOectLtIvoGGEB",
+            "object": "payment_link",
+            "active": false,
+            "after_completion": {
+              "hosted_confirmation": {
+                "custom_message": null
+              },
+              "type": "hosted_confirmation"
+            },
+            "allow_promotion_codes": false,
+            "application": null,
+            "application_fee_amount": null,
+            "application_fee_percent": null,
+            "automatic_tax": {
+              "enabled": false,
+              "liability": null
+            },
+            "billing_address_collection": "auto",
+            "consent_collection": null,
+            "currency": "usd",
+            "custom_fields": [],
+            "custom_text": {
+              "after_submit": null,
+              "shipping_address": null,
+              "submit": null,
+              "terms_of_service_acceptance": null
+            },
+            "customer_creation": "if_required",
+            "inactive_message": null,
+            "invoice_creation": {
+              "enabled": false,
+              "invoice_data": {
+                "account_tax_ids": null,
+                "custom_fields": null,
+                "description": null,
+                "footer": null,
+                "issuer": null,
+                "metadata": {},
+                "rendering_options": null
+              }
+            },
+            "livemode": false,
+            "managed_payments": {
+              "enabled": false
+            },
+            "metadata": {
+              "src": "d027"
+            },
+            "on_behalf_of": null,
+            "payment_intent_data": null,
+            "payment_method_collection": "if_required",
+            "payment_method_options": null,
+            "payment_method_types": null,
+            "phone_number_collection": {
+              "enabled": false
+            },
+            "restrictions": null,
+            "shipping_address_collection": null,
+            "shipping_options": [],
+            "submit_type": "auto",
+            "subscription_data": null,
+            "tax_id_collection": {
+              "enabled": false,
+              "required": "never"
+            },
+            "transfer_data": null,
+            "url": "https://buy.stripe.com/test_eVqdRa4B59MucLS0GB9Ve00"
+          }
+        ],
+        "has_more": false,
+        "url": "/v1/payment_links"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/v1/products",
+      "path_refs": {},
+      "params": {
+        "name": "Probe plan d27link"
+      },
+      "idempotency_key": null,
+      "binds_as": "d27link_product",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "prod_VbGZT7XeRSOXEm",
+        "object": "product",
+        "active": true,
+        "attributes": [],
+        "created": 1794274783,
+        "default_price": null,
+        "description": null,
+        "images": [],
+        "livemode": false,
+        "marketing_features": [],
+        "metadata": {},
+        "name": "Probe plan d27link",
+        "package_dimensions": null,
+        "shippable": null,
+        "statement_descriptor": null,
+        "tax_code": null,
+        "tax_details": null,
+        "type": "service",
+        "unit_label": null,
+        "updated": 1794274783,
+        "url": null
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/v1/prices",
+      "path_refs": {},
+      "params": {
+        "product": {
+          "$ref": {
+            "step": "d27link_product",
+            "field": "id"
+          }
+        },
+        "currency": "usd",
+        "unit_amount": 2000,
+        "recurring": {
+          "interval": "month"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "d27link_price",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "price_1Ua42FK8wvOOectL9yByxjqg",
+        "object": "price",
+        "active": true,
+        "billing_scheme": "per_unit",
+        "created": 1794274783,
+        "currency": "usd",
+        "custom_unit_amount": null,
+        "livemode": false,
+        "lookup_key": null,
+        "metadata": {},
+        "nickname": null,
+        "product": "prod_VbGZT7XeRSOXEm",
+        "recurring": {
+          "interval": "month",
+          "interval_count": 1,
+          "meter": null,
+          "trial_period_days": null,
+          "usage_type": "licensed"
+        },
+        "tax_behavior": "unspecified",
+        "tiers_mode": null,
+        "transform_quantity": null,
+        "type": "recurring",
+        "unit_amount": 2000,
+        "unit_amount_decimal": "2000"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/v1/payment_links",
+      "path_refs": {},
+      "params": {
+        "line_items": [
+          {
+            "price": {
+              "$ref": {
+                "step": "d27link_price",
+                "field": "id"
+              }
+            },
+            "quantity": 1
+          }
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "plink_1Ua42FK8wvOOectLksgX0sxa",
+        "object": "payment_link",
+        "active": true,
+        "after_completion": {
+          "hosted_confirmation": {
+            "custom_message": null
+          },
+          "type": "hosted_confirmation"
+        },
+        "allow_promotion_codes": false,
+        "application": null,
+        "application_fee_amount": null,
+        "application_fee_percent": null,
+        "automatic_tax": {
+          "enabled": false,
+          "liability": null
+        },
+        "billing_address_collection": "auto",
+        "consent_collection": null,
+        "currency": "usd",
+        "custom_fields": [],
+        "custom_text": {
+          "after_submit": null,
+          "shipping_address": null,
+          "submit": null,
+          "terms_of_service_acceptance": null
+        },
+        "customer_creation": "if_required",
+        "inactive_message": null,
+        "invoice_creation": {
+          "enabled": false,
+          "invoice_data": {
+            "account_tax_ids": null,
+            "custom_fields": null,
+            "description": null,
+            "footer": null,
+            "issuer": null,
+            "metadata": {},
+            "rendering_options": null
+          }
+        },
+        "livemode": false,
+        "managed_payments": {
+          "enabled": false
+        },
+        "metadata": {},
+        "on_behalf_of": null,
+        "payment_intent_data": null,
+        "payment_method_collection": "always",
+        "payment_method_options": null,
+        "payment_method_types": null,
+        "phone_number_collection": {
+          "enabled": false
+        },
+        "restrictions": null,
+        "shipping_address_collection": null,
+        "shipping_options": [],
+        "submit_type": "auto",
+        "subscription_data": {
+          "description": null,
+          "invoice_settings": {
+            "account_tax_ids": null,
+            "custom_fields": null,
+            "description": null,
+            "footer": null,
+            "issuer": {
+              "type": "self"
+            }
+          },
+          "metadata": {},
+          "trial_period_days": null,
+          "trial_settings": {
+            "end_behavior": {
+              "missing_payment_method": "create_invoice"
+            }
+          }
+        },
+        "tax_id_collection": {
+          "enabled": false,
+          "required": "never"
+        },
+        "transfer_data": null,
+        "url": "https://buy.stripe.com/test_5kQ7sM5F94safY44WR9Ve01"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/v1/payment_links",
+      "path_refs": {},
+      "params": {
+        "line_items": [
+          {
+            "price": "price_doesnotexist000000",
+            "quantity": 1
+          }
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "code": "resource_missing",
+          "doc_url": "https://stripe.com/docs/error-codes/resource-missing",
+          "message": "No such price: 'price_doesnotexist000000'",
+          "param": "line_items[0][price]",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}

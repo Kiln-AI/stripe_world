@@ -1,0 +1,298 @@
+{
+  "scenario": "q64_payout_filter",
+  "description": "Q-64 (inconclusive): a card charge, the balance, a manual payout attempt and the payout list. The sandbox has no external bank account (none can be added by API on one's own account), so the payout is refused and no automatic payout exists to filter on.",
+  "recorded_at": "2026-11-10T01:17:14+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/customers",
+      "path_refs": {},
+      "params": {
+        "email": "q64@conformance.stripeapi.invalid",
+        "name": "Probe q64"
+      },
+      "idempotency_key": null,
+      "binds_as": "q64_customer",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGCwvnU1hbjRu",
+        "object": "customer",
+        "address": null,
+        "balance": 0,
+        "created": 1794273433,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q64@conformance.stripeapi.invalid",
+        "invoice_prefix": "RVS7YLOM",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q64",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/payment_methods",
+      "path_refs": {},
+      "params": {
+        "type": "card",
+        "card": {
+          "token": "tok_visa"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "pm",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pm_1Ua3gTK8wvOOectLM4Yv7jEX",
+        "object": "payment_method",
+        "allow_redisplay": "unspecified",
+        "billing_details": {
+          "address": {
+            "city": null,
+            "country": null,
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "state": null
+          },
+          "email": null,
+          "name": null,
+          "phone": null,
+          "tax_id": null
+        },
+        "card": {
+          "brand": "visa",
+          "checks": {
+            "address_line1_check": null,
+            "address_postal_code_check": null,
+            "cvc_check": "unchecked"
+          },
+          "country": "US",
+          "display_brand": "visa",
+          "exp_month": 11,
+          "exp_year": 2027,
+          "fingerprint": "JT6KWPxfDVjDKolV",
+          "funding": "credit",
+          "generated_from": null,
+          "last4": "4242",
+          "networks": {
+            "available": [
+              "visa"
+            ],
+            "preferred": null
+          },
+          "regulated_status": "unregulated",
+          "three_d_secure_usage": {
+            "supported": true
+          },
+          "wallet": null
+        },
+        "created": 1794273433,
+        "customer": null,
+        "customer_account": null,
+        "livemode": false,
+        "metadata": {},
+        "shared_payment_granted_token": null,
+        "type": "card"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/v1/payment_intents",
+      "path_refs": {},
+      "params": {
+        "amount": 10000,
+        "currency": "usd",
+        "customer": {
+          "$ref": {
+            "step": "q64_customer",
+            "field": "id"
+          }
+        },
+        "payment_method": {
+          "$ref": {
+            "step": "pm",
+            "field": "id"
+          }
+        },
+        "confirm": true,
+        "payment_method_types": [
+          "card"
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pi_3Ua3gTK8wvOOectL10BiVxRF",
+        "object": "payment_intent",
+        "allowed_payment_method_types": null,
+        "amount": 10000,
+        "amount_capturable": 0,
+        "amount_details": {
+          "tip": {}
+        },
+        "amount_received": 10000,
+        "application": null,
+        "application_fee_amount": null,
+        "automatic_payment_methods": null,
+        "canceled_at": null,
+        "cancellation_reason": null,
+        "capture_method": "automatic_async",
+        "client_secret": "pi_3Ua3gTK8wvOOectL10BiVxRF_secret_1jVqZoIBgioVh09rXcf8uxsrf",
+        "confirmation_method": "automatic",
+        "created": 1794273433,
+        "currency": "usd",
+        "customer": "cus_VbGCwvnU1hbjRu",
+        "customer_account": null,
+        "description": null,
+        "excluded_payment_method_types": null,
+        "last_payment_error": null,
+        "latest_charge": "ch_3Ua3gTK8wvOOectL1u7SEbOd",
+        "livemode": false,
+        "managed_payments": {
+          "enabled": false
+        },
+        "metadata": {},
+        "next_action": null,
+        "on_behalf_of": null,
+        "payment_method": "pm_1Ua3gTK8wvOOectLM4Yv7jEX",
+        "payment_method_configuration_details": null,
+        "payment_method_options": {
+          "card": {
+            "installments": null,
+            "mandate_options": null,
+            "network": null,
+            "request_three_d_secure": "automatic"
+          }
+        },
+        "payment_method_types": [
+          "card"
+        ],
+        "payment_record": null,
+        "processing": null,
+        "receipt_email": null,
+        "review": null,
+        "setup_future_usage": null,
+        "shared_payment_granted_token": null,
+        "shipping": null,
+        "source": null,
+        "statement_descriptor": null,
+        "statement_descriptor_suffix": null,
+        "status": "succeeded",
+        "transfer_data": null,
+        "transfer_group": null
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/v1/balance",
+      "path_refs": {},
+      "params": {},
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "object": "balance",
+        "available": [
+          {
+            "amount": 16040,
+            "currency": "usd",
+            "source_types": {
+              "card": 16040
+            }
+          }
+        ],
+        "livemode": false,
+        "pending": [
+          {
+            "amount": 20346,
+            "currency": "usd",
+            "source_types": {
+              "card": 20346
+            }
+          }
+        ],
+        "refund_and_dispute_prefunding": {
+          "available": [
+            {
+              "amount": 0,
+              "currency": "usd"
+            }
+          ],
+          "pending": [
+            {
+              "amount": 0,
+              "currency": "usd"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/v1/payouts",
+      "path_refs": {},
+      "params": {
+        "amount": 1000,
+        "currency": "usd"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "Sorry, you don't have any external accounts in that currency (usd).",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/v1/payouts",
+      "path_refs": {},
+      "params": {
+        "limit": 10
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "object": "list",
+        "data": [],
+        "has_more": false,
+        "url": "/v1/payouts"
+      }
+    }
+  ]
+}

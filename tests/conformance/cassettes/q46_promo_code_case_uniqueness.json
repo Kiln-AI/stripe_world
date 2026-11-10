@@ -1,0 +1,209 @@
+{
+  "scenario": "q46_promo_code_case_uniqueness",
+  "description": "Q-46: create ABC10<sfx>, then abc10<sfx> while the first is active, an exact duplicate, then the lowercase one again after deactivating the first.",
+  "recorded_at": "2026-11-10T01:16:58+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/coupons",
+      "path_refs": {},
+      "params": {
+        "id": "PROBE46D27A",
+        "percent_off": 10,
+        "duration": "once"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "PROBE46D27A",
+        "object": "coupon",
+        "amount_off": null,
+        "created": 1794273418,
+        "currency": null,
+        "duration": "once",
+        "duration_in_months": null,
+        "livemode": false,
+        "max_redemptions": null,
+        "metadata": {},
+        "name": null,
+        "percent_off": 10.0,
+        "redeem_by": null,
+        "times_redeemed": 0,
+        "valid": true
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/promotion_codes",
+      "path_refs": {},
+      "params": {
+        "promotion": {
+          "type": "coupon",
+          "coupon": "PROBE46D27A"
+        },
+        "code": "ABC10D27A"
+      },
+      "idempotency_key": null,
+      "binds_as": "upper",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "promo_1Ua3gEK8wvOOectLFZUUWnLL",
+        "object": "promotion_code",
+        "active": true,
+        "code": "ABC10D27A",
+        "created": 1794273418,
+        "customer": null,
+        "customer_account": null,
+        "expires_at": null,
+        "livemode": false,
+        "max_redemptions": null,
+        "metadata": {},
+        "promotion": {
+          "coupon": "PROBE46D27A",
+          "type": "coupon"
+        },
+        "restrictions": {
+          "first_time_transaction": false,
+          "minimum_amount": null,
+          "minimum_amount_currency": null
+        },
+        "times_redeemed": 0
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/v1/promotion_codes",
+      "path_refs": {},
+      "params": {
+        "promotion": {
+          "type": "coupon",
+          "coupon": "PROBE46D27A"
+        },
+        "code": "abc10d27a"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "An active promotion code with `code: abc10d27a` already exists.",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/v1/promotion_codes",
+      "path_refs": {},
+      "params": {
+        "promotion": {
+          "type": "coupon",
+          "coupon": "PROBE46D27A"
+        },
+        "code": "ABC10D27A"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "An active promotion code with `code: ABC10D27A` already exists.",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/v1/promotion_codes/{promo}",
+      "path_refs": {
+        "promo": {
+          "step": "upper",
+          "field": "id"
+        }
+      },
+      "params": {
+        "active": false
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "promo_1Ua3gEK8wvOOectLFZUUWnLL",
+        "object": "promotion_code",
+        "active": false,
+        "code": "ABC10D27A",
+        "created": 1794273418,
+        "customer": null,
+        "customer_account": null,
+        "expires_at": null,
+        "livemode": false,
+        "max_redemptions": null,
+        "metadata": {},
+        "promotion": {
+          "coupon": "PROBE46D27A",
+          "type": "coupon"
+        },
+        "restrictions": {
+          "first_time_transaction": false,
+          "minimum_amount": null,
+          "minimum_amount_currency": null
+        },
+        "times_redeemed": 0
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/v1/promotion_codes",
+      "path_refs": {},
+      "params": {
+        "promotion": {
+          "type": "coupon",
+          "coupon": "PROBE46D27A"
+        },
+        "code": "abc10d27a"
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "promo_1Ua3gEK8wvOOectLvT8wbkwr",
+        "object": "promotion_code",
+        "active": true,
+        "code": "abc10d27a",
+        "created": 1794273418,
+        "customer": null,
+        "customer_account": null,
+        "expires_at": null,
+        "livemode": false,
+        "max_redemptions": null,
+        "metadata": {},
+        "promotion": {
+          "coupon": "PROBE46D27A",
+          "type": "coupon"
+        },
+        "restrictions": {
+          "first_time_transaction": false,
+          "minimum_amount": null,
+          "minimum_amount_currency": null
+        },
+        "times_redeemed": 0
+      }
+    }
+  ]
+}

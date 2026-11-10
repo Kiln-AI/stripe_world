@@ -1,0 +1,804 @@
+{
+  "scenario": "q21_dispute_evidence_submit_false",
+  "description": "Q-21: a tok_createDispute card charged, then evidence with submit=false, a re-read, an update with submit omitted (default), and a submit=false edit after submission.",
+  "recorded_at": "2026-11-10T01:16:53+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/customers",
+      "path_refs": {},
+      "params": {
+        "email": "q21@conformance.stripeapi.invalid",
+        "name": "Probe q21"
+      },
+      "idempotency_key": null,
+      "binds_as": "q21_customer",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGCt9Jg0n5wbw",
+        "object": "customer",
+        "address": null,
+        "balance": 0,
+        "created": 1794273409,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q21@conformance.stripeapi.invalid",
+        "invoice_prefix": "PLJA42CG",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q21",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/payment_methods",
+      "path_refs": {},
+      "params": {
+        "type": "card",
+        "card": {
+          "token": "tok_createDispute"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "dispute_pm",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pm_1Ua3g5K8wvOOectLZnJzMXHH",
+        "object": "payment_method",
+        "allow_redisplay": "unspecified",
+        "billing_details": {
+          "address": {
+            "city": null,
+            "country": null,
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "state": null
+          },
+          "email": null,
+          "name": null,
+          "phone": null,
+          "tax_id": null
+        },
+        "card": {
+          "brand": "visa",
+          "checks": {
+            "address_line1_check": null,
+            "address_postal_code_check": null,
+            "cvc_check": "unchecked"
+          },
+          "country": "US",
+          "display_brand": "visa",
+          "exp_month": 11,
+          "exp_year": 2027,
+          "fingerprint": "rLSEWDNU2z6HjL89",
+          "funding": "credit",
+          "generated_from": null,
+          "last4": "0259",
+          "networks": {
+            "available": [
+              "visa"
+            ],
+            "preferred": null
+          },
+          "regulated_status": "unregulated",
+          "three_d_secure_usage": {
+            "supported": true
+          },
+          "wallet": null
+        },
+        "created": 1794273409,
+        "customer": null,
+        "customer_account": null,
+        "livemode": false,
+        "metadata": {},
+        "shared_payment_granted_token": null,
+        "type": "card"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/v1/payment_intents",
+      "path_refs": {},
+      "params": {
+        "amount": 5000,
+        "currency": "usd",
+        "customer": {
+          "$ref": {
+            "step": "q21_customer",
+            "field": "id"
+          }
+        },
+        "payment_method": {
+          "$ref": {
+            "step": "dispute_pm",
+            "field": "id"
+          }
+        },
+        "confirm": true,
+        "payment_method_types": [
+          "card"
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": "pi",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pi_3Ua3g5K8wvOOectL0IK8n2N7",
+        "object": "payment_intent",
+        "allowed_payment_method_types": null,
+        "amount": 5000,
+        "amount_capturable": 0,
+        "amount_details": {
+          "tip": {}
+        },
+        "amount_received": 5000,
+        "application": null,
+        "application_fee_amount": null,
+        "automatic_payment_methods": null,
+        "canceled_at": null,
+        "cancellation_reason": null,
+        "capture_method": "automatic_async",
+        "client_secret": "pi_3Ua3g5K8wvOOectL0IK8n2N7_secret_IXPVOjKe04JS3Oa0QaZBC2PyY",
+        "confirmation_method": "automatic",
+        "created": 1794273409,
+        "currency": "usd",
+        "customer": "cus_VbGCt9Jg0n5wbw",
+        "customer_account": null,
+        "description": null,
+        "excluded_payment_method_types": null,
+        "last_payment_error": null,
+        "latest_charge": "ch_3Ua3g5K8wvOOectL0ciZLZSn",
+        "livemode": false,
+        "managed_payments": {
+          "enabled": false
+        },
+        "metadata": {},
+        "next_action": null,
+        "on_behalf_of": null,
+        "payment_method": "pm_1Ua3g5K8wvOOectLZnJzMXHH",
+        "payment_method_configuration_details": null,
+        "payment_method_options": {
+          "card": {
+            "installments": null,
+            "mandate_options": null,
+            "network": null,
+            "request_three_d_secure": "automatic"
+          }
+        },
+        "payment_method_types": [
+          "card"
+        ],
+        "payment_record": null,
+        "processing": null,
+        "receipt_email": null,
+        "review": null,
+        "setup_future_usage": null,
+        "shared_payment_granted_token": null,
+        "shipping": null,
+        "source": null,
+        "statement_descriptor": null,
+        "statement_descriptor_suffix": null,
+        "status": "succeeded",
+        "transfer_data": null,
+        "transfer_group": null
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/v1/disputes",
+      "path_refs": {},
+      "params": {
+        "payment_intent": {
+          "$ref": {
+            "step": "pi",
+            "field": "id"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "dispute_list",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "object": "list",
+        "count": 1,
+        "data": [
+          {
+            "id": "du_1Ua3g6K8wvOOectLux2ugifS",
+            "object": "dispute",
+            "amount": 5000,
+            "balance_transaction": "txn_1Ua3g7K8wvOOectLL3vN1PBh",
+            "balance_transactions": [
+              {
+                "id": "txn_1Ua3g7K8wvOOectLL3vN1PBh",
+                "object": "balance_transaction",
+                "amount": -5000,
+                "available_on": 1794273411,
+                "balance_type": "payments",
+                "created": 1794273411,
+                "currency": "usd",
+                "description": "Chargeback withdrawal for ch_3Ua3g5K8wvOOectL0ciZLZSn",
+                "exchange_rate": null,
+                "fee": 1500,
+                "fee_details": [
+                  {
+                    "amount": 1500,
+                    "application": null,
+                    "currency": "usd",
+                    "description": "Dispute fee",
+                    "type": "stripe_fee"
+                  }
+                ],
+                "net": -6500,
+                "reporting_category": "dispute",
+                "source": "du_1Ua3g6K8wvOOectLux2ugifS",
+                "status": "available",
+                "type": "adjustment"
+              }
+            ],
+            "charge": "ch_3Ua3g5K8wvOOectL0ciZLZSn",
+            "created": 1794273410,
+            "currency": "usd",
+            "enhanced_eligibility_types": [],
+            "evidence": {
+              "access_activity_log": null,
+              "appeal": null,
+              "billing_address": null,
+              "cancellation_policy": null,
+              "cancellation_policy_disclosure": null,
+              "cancellation_rebuttal": null,
+              "customer_communication": null,
+              "customer_email_address": "q21@conformance.stripeapi.invalid",
+              "customer_name": "Probe q21",
+              "customer_purchase_ip": null,
+              "customer_signature": null,
+              "duplicate_charge_documentation": null,
+              "duplicate_charge_explanation": null,
+              "duplicate_charge_id": null,
+              "enhanced_evidence": {},
+              "product_description": null,
+              "receipt": null,
+              "refund_policy": null,
+              "refund_policy_disclosure": null,
+              "refund_refusal_explanation": null,
+              "service_date": null,
+              "service_documentation": null,
+              "shipping_address": null,
+              "shipping_carrier": null,
+              "shipping_date": null,
+              "shipping_documentation": null,
+              "shipping_tracking_number": null,
+              "uncategorized_file": null,
+              "uncategorized_text": null
+            },
+            "evidence_details": {
+              "due_by": 1795046399,
+              "enhanced_eligibility": {},
+              "has_evidence": false,
+              "past_due": false,
+              "submission_count": 0,
+              "submission_method": "not_submitted"
+            },
+            "intended_submission_method": "prefer_manual",
+            "is_charge_refundable": false,
+            "livemode": false,
+            "metadata": {},
+            "payment_intent": "pi_3Ua3g5K8wvOOectL0IK8n2N7",
+            "payment_method_details": {
+              "card": {
+                "brand": "visa",
+                "case_type": "chargeback",
+                "network": "visa",
+                "network_reason_code": "10.4"
+              },
+              "type": "card"
+            },
+            "reason": "fraudulent",
+            "status": "needs_response"
+          }
+        ],
+        "has_more": false,
+        "url": "/v1/disputes"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/v1/disputes/{dispute}",
+      "path_refs": {
+        "dispute": {
+          "step": "dispute_list",
+          "field": "data[0].id"
+        }
+      },
+      "params": {},
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "du_1Ua3g6K8wvOOectLux2ugifS",
+        "object": "dispute",
+        "amount": 5000,
+        "balance_transaction": "txn_1Ua3g7K8wvOOectLL3vN1PBh",
+        "balance_transactions": [
+          {
+            "id": "txn_1Ua3g7K8wvOOectLL3vN1PBh",
+            "object": "balance_transaction",
+            "amount": -5000,
+            "available_on": 1794273411,
+            "balance_type": "payments",
+            "created": 1794273411,
+            "currency": "usd",
+            "description": "Chargeback withdrawal for ch_3Ua3g5K8wvOOectL0ciZLZSn",
+            "exchange_rate": null,
+            "fee": 1500,
+            "fee_details": [
+              {
+                "amount": 1500,
+                "application": null,
+                "currency": "usd",
+                "description": "Dispute fee",
+                "type": "stripe_fee"
+              }
+            ],
+            "net": -6500,
+            "reporting_category": "dispute",
+            "source": "du_1Ua3g6K8wvOOectLux2ugifS",
+            "status": "available",
+            "type": "adjustment"
+          }
+        ],
+        "charge": "ch_3Ua3g5K8wvOOectL0ciZLZSn",
+        "created": 1794273410,
+        "currency": "usd",
+        "enhanced_eligibility_types": [],
+        "evidence": {
+          "access_activity_log": null,
+          "appeal": null,
+          "billing_address": null,
+          "cancellation_policy": null,
+          "cancellation_policy_disclosure": null,
+          "cancellation_rebuttal": null,
+          "customer_communication": null,
+          "customer_email_address": "q21@conformance.stripeapi.invalid",
+          "customer_name": "Probe q21",
+          "customer_purchase_ip": null,
+          "customer_signature": null,
+          "duplicate_charge_documentation": null,
+          "duplicate_charge_explanation": null,
+          "duplicate_charge_id": null,
+          "enhanced_evidence": {},
+          "product_description": null,
+          "receipt": null,
+          "refund_policy": null,
+          "refund_policy_disclosure": null,
+          "refund_refusal_explanation": null,
+          "service_date": null,
+          "service_documentation": null,
+          "shipping_address": null,
+          "shipping_carrier": null,
+          "shipping_date": null,
+          "shipping_documentation": null,
+          "shipping_tracking_number": null,
+          "uncategorized_file": null,
+          "uncategorized_text": null
+        },
+        "evidence_details": {
+          "due_by": 1795046399,
+          "enhanced_eligibility": {},
+          "has_evidence": false,
+          "past_due": false,
+          "submission_count": 0,
+          "submission_method": "not_submitted"
+        },
+        "intended_submission_method": "prefer_manual",
+        "is_charge_refundable": false,
+        "livemode": false,
+        "metadata": {},
+        "payment_intent": "pi_3Ua3g5K8wvOOectL0IK8n2N7",
+        "payment_method_details": {
+          "card": {
+            "brand": "visa",
+            "case_type": "chargeback",
+            "network": "visa",
+            "network_reason_code": "10.4"
+          },
+          "type": "card"
+        },
+        "reason": "fraudulent",
+        "status": "needs_response"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/v1/disputes/{dispute}",
+      "path_refs": {
+        "dispute": {
+          "step": "dispute_list",
+          "field": "data[0].id"
+        }
+      },
+      "params": {
+        "evidence": {
+          "uncategorized_text": "Staged note, not submitted",
+          "customer_name": "Probe Person"
+        },
+        "submit": false
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "du_1Ua3g6K8wvOOectLux2ugifS",
+        "object": "dispute",
+        "amount": 5000,
+        "balance_transaction": "txn_1Ua3g7K8wvOOectLL3vN1PBh",
+        "balance_transactions": [
+          {
+            "id": "txn_1Ua3g7K8wvOOectLL3vN1PBh",
+            "object": "balance_transaction",
+            "amount": -5000,
+            "available_on": 1794273411,
+            "balance_type": "payments",
+            "created": 1794273411,
+            "currency": "usd",
+            "description": "Chargeback withdrawal for ch_3Ua3g5K8wvOOectL0ciZLZSn",
+            "exchange_rate": null,
+            "fee": 1500,
+            "fee_details": [
+              {
+                "amount": 1500,
+                "application": null,
+                "currency": "usd",
+                "description": "Dispute fee",
+                "type": "stripe_fee"
+              }
+            ],
+            "net": -6500,
+            "reporting_category": "dispute",
+            "source": "du_1Ua3g6K8wvOOectLux2ugifS",
+            "status": "available",
+            "type": "adjustment"
+          }
+        ],
+        "charge": "ch_3Ua3g5K8wvOOectL0ciZLZSn",
+        "created": 1794273410,
+        "currency": "usd",
+        "enhanced_eligibility_types": [],
+        "evidence": {
+          "access_activity_log": null,
+          "appeal": null,
+          "billing_address": null,
+          "cancellation_policy": null,
+          "cancellation_policy_disclosure": null,
+          "cancellation_rebuttal": null,
+          "customer_communication": null,
+          "customer_email_address": "q21@conformance.stripeapi.invalid",
+          "customer_name": "Probe Person",
+          "customer_purchase_ip": null,
+          "customer_signature": null,
+          "duplicate_charge_documentation": null,
+          "duplicate_charge_explanation": null,
+          "duplicate_charge_id": null,
+          "enhanced_evidence": {},
+          "product_description": null,
+          "receipt": null,
+          "refund_policy": null,
+          "refund_policy_disclosure": null,
+          "refund_refusal_explanation": null,
+          "service_date": null,
+          "service_documentation": null,
+          "shipping_address": null,
+          "shipping_carrier": null,
+          "shipping_date": null,
+          "shipping_documentation": null,
+          "shipping_tracking_number": null,
+          "uncategorized_file": null,
+          "uncategorized_text": "Staged note, not submitted"
+        },
+        "evidence_details": {
+          "due_by": 1795046399,
+          "enhanced_eligibility": {},
+          "has_evidence": true,
+          "past_due": false,
+          "submission_count": 0,
+          "submission_method": "not_submitted"
+        },
+        "intended_submission_method": "prefer_manual",
+        "is_charge_refundable": false,
+        "livemode": false,
+        "metadata": {},
+        "payment_intent": "pi_3Ua3g5K8wvOOectL0IK8n2N7",
+        "payment_method_details": {
+          "card": {
+            "brand": "visa",
+            "case_type": "chargeback",
+            "network": "visa",
+            "network_reason_code": "10.4"
+          },
+          "type": "card"
+        },
+        "reason": "fraudulent",
+        "status": "needs_response"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/v1/disputes/{dispute}",
+      "path_refs": {
+        "dispute": {
+          "step": "dispute_list",
+          "field": "data[0].id"
+        }
+      },
+      "params": {},
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "du_1Ua3g6K8wvOOectLux2ugifS",
+        "object": "dispute",
+        "amount": 5000,
+        "balance_transaction": "txn_1Ua3g7K8wvOOectLL3vN1PBh",
+        "balance_transactions": [
+          {
+            "id": "txn_1Ua3g7K8wvOOectLL3vN1PBh",
+            "object": "balance_transaction",
+            "amount": -5000,
+            "available_on": 1794273411,
+            "balance_type": "payments",
+            "created": 1794273411,
+            "currency": "usd",
+            "description": "Chargeback withdrawal for ch_3Ua3g5K8wvOOectL0ciZLZSn",
+            "exchange_rate": null,
+            "fee": 1500,
+            "fee_details": [
+              {
+                "amount": 1500,
+                "application": null,
+                "currency": "usd",
+                "description": "Dispute fee",
+                "type": "stripe_fee"
+              }
+            ],
+            "net": -6500,
+            "reporting_category": "dispute",
+            "source": "du_1Ua3g6K8wvOOectLux2ugifS",
+            "status": "available",
+            "type": "adjustment"
+          }
+        ],
+        "charge": "ch_3Ua3g5K8wvOOectL0ciZLZSn",
+        "created": 1794273410,
+        "currency": "usd",
+        "enhanced_eligibility_types": [],
+        "evidence": {
+          "access_activity_log": null,
+          "appeal": null,
+          "billing_address": null,
+          "cancellation_policy": null,
+          "cancellation_policy_disclosure": null,
+          "cancellation_rebuttal": null,
+          "customer_communication": null,
+          "customer_email_address": "q21@conformance.stripeapi.invalid",
+          "customer_name": "Probe Person",
+          "customer_purchase_ip": null,
+          "customer_signature": null,
+          "duplicate_charge_documentation": null,
+          "duplicate_charge_explanation": null,
+          "duplicate_charge_id": null,
+          "enhanced_evidence": {},
+          "product_description": null,
+          "receipt": null,
+          "refund_policy": null,
+          "refund_policy_disclosure": null,
+          "refund_refusal_explanation": null,
+          "service_date": null,
+          "service_documentation": null,
+          "shipping_address": null,
+          "shipping_carrier": null,
+          "shipping_date": null,
+          "shipping_documentation": null,
+          "shipping_tracking_number": null,
+          "uncategorized_file": null,
+          "uncategorized_text": "Staged note, not submitted"
+        },
+        "evidence_details": {
+          "due_by": 1795046399,
+          "enhanced_eligibility": {},
+          "has_evidence": true,
+          "past_due": false,
+          "submission_count": 0,
+          "submission_method": "not_submitted"
+        },
+        "intended_submission_method": "prefer_manual",
+        "is_charge_refundable": false,
+        "livemode": false,
+        "metadata": {},
+        "payment_intent": "pi_3Ua3g5K8wvOOectL0IK8n2N7",
+        "payment_method_details": {
+          "card": {
+            "brand": "visa",
+            "case_type": "chargeback",
+            "network": "visa",
+            "network_reason_code": "10.4"
+          },
+          "type": "card"
+        },
+        "reason": "fraudulent",
+        "status": "needs_response"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/v1/disputes/{dispute}",
+      "path_refs": {
+        "dispute": {
+          "step": "dispute_list",
+          "field": "data[0].id"
+        }
+      },
+      "params": {
+        "evidence": {
+          "product_description": "Probe widget"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "du_1Ua3g6K8wvOOectLux2ugifS",
+        "object": "dispute",
+        "amount": 5000,
+        "balance_transaction": "txn_1Ua3g7K8wvOOectLL3vN1PBh",
+        "balance_transactions": [
+          {
+            "id": "txn_1Ua3g7K8wvOOectLL3vN1PBh",
+            "object": "balance_transaction",
+            "amount": -5000,
+            "available_on": 1794273411,
+            "balance_type": "payments",
+            "created": 1794273411,
+            "currency": "usd",
+            "description": "Chargeback withdrawal for ch_3Ua3g5K8wvOOectL0ciZLZSn",
+            "exchange_rate": null,
+            "fee": 1500,
+            "fee_details": [
+              {
+                "amount": 1500,
+                "application": null,
+                "currency": "usd",
+                "description": "Dispute fee",
+                "type": "stripe_fee"
+              }
+            ],
+            "net": -6500,
+            "reporting_category": "dispute",
+            "source": "du_1Ua3g6K8wvOOectLux2ugifS",
+            "status": "available",
+            "type": "adjustment"
+          }
+        ],
+        "charge": "ch_3Ua3g5K8wvOOectL0ciZLZSn",
+        "created": 1794273410,
+        "currency": "usd",
+        "enhanced_eligibility_types": [],
+        "evidence": {
+          "access_activity_log": null,
+          "appeal": null,
+          "billing_address": null,
+          "cancellation_policy": null,
+          "cancellation_policy_disclosure": null,
+          "cancellation_rebuttal": null,
+          "customer_communication": null,
+          "customer_email_address": "q21@conformance.stripeapi.invalid",
+          "customer_name": "Probe Person",
+          "customer_purchase_ip": null,
+          "customer_signature": null,
+          "duplicate_charge_documentation": null,
+          "duplicate_charge_explanation": null,
+          "duplicate_charge_id": null,
+          "enhanced_evidence": {},
+          "product_description": "Probe widget",
+          "receipt": null,
+          "refund_policy": null,
+          "refund_policy_disclosure": null,
+          "refund_refusal_explanation": null,
+          "service_date": null,
+          "service_documentation": null,
+          "shipping_address": null,
+          "shipping_carrier": null,
+          "shipping_date": null,
+          "shipping_documentation": null,
+          "shipping_tracking_number": null,
+          "uncategorized_file": null,
+          "uncategorized_text": "Staged note, not submitted"
+        },
+        "evidence_details": {
+          "due_by": 1795046399,
+          "enhanced_eligibility": {},
+          "has_evidence": true,
+          "past_due": false,
+          "submission_count": 1,
+          "submission_method": "manual"
+        },
+        "intended_submission_method": "prefer_manual",
+        "is_charge_refundable": false,
+        "livemode": false,
+        "metadata": {},
+        "payment_intent": "pi_3Ua3g5K8wvOOectL0IK8n2N7",
+        "payment_method_details": {
+          "card": {
+            "brand": "visa",
+            "case_type": "chargeback",
+            "network": "visa",
+            "network_reason_code": "10.4"
+          },
+          "type": "card"
+        },
+        "reason": "fraudulent",
+        "status": "under_review"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/v1/disputes/{dispute}",
+      "path_refs": {
+        "dispute": {
+          "step": "dispute_list",
+          "field": "data[0].id"
+        }
+      },
+      "params": {
+        "evidence": {
+          "uncategorized_text": "late edit"
+        },
+        "submit": false
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 400,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "message": "You've reached the maximum number of evidence submissions for this dispute. You can learn more about dispute submissions at https://stripe.com/docs/disputes/responding or contact us via https://support.stripe.com/contact/ if you have any further questions.",
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,483 @@
+{
+  "scenario": "q44_expired_card_decline",
+  "description": "Q-44: a card made from tok_chargeDeclinedExpiredCard (its expiry as created), a PaymentIntent confirmed with it, the failed charge. (A card whose expiry has really passed cannot be made in test mode: raw card numbers are refused, D-026.)",
+  "recorded_at": "2026-11-10T01:27:11+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/customers",
+      "path_refs": {},
+      "params": {
+        "email": "q44@conformance.stripeapi.invalid",
+        "name": "Probe q44"
+      },
+      "idempotency_key": null,
+      "binds_as": "q44_customer",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGMexlyFhIpqI",
+        "object": "customer",
+        "address": null,
+        "balance": 0,
+        "created": 1794274030,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q44@conformance.stripeapi.invalid",
+        "invoice_prefix": "S3PL6OTT",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q44",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/payment_methods",
+      "path_refs": {},
+      "params": {
+        "type": "card",
+        "card": {
+          "token": "tok_chargeDeclinedExpiredCard"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "pm",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "pm_1Ua3q6K8wvOOectLr4snlkhs",
+        "object": "payment_method",
+        "allow_redisplay": "unspecified",
+        "billing_details": {
+          "address": {
+            "city": null,
+            "country": null,
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "state": null
+          },
+          "email": null,
+          "name": null,
+          "phone": null,
+          "tax_id": null
+        },
+        "card": {
+          "brand": "visa",
+          "checks": {
+            "address_line1_check": null,
+            "address_postal_code_check": null,
+            "cvc_check": "unchecked"
+          },
+          "country": "US",
+          "display_brand": "visa",
+          "exp_month": 11,
+          "exp_year": 2027,
+          "fingerprint": "SSoSW4Mu32w87E2k",
+          "funding": "credit",
+          "generated_from": null,
+          "last4": "0069",
+          "networks": {
+            "available": [
+              "visa"
+            ],
+            "preferred": null
+          },
+          "regulated_status": "unregulated",
+          "three_d_secure_usage": {
+            "supported": true
+          },
+          "wallet": null
+        },
+        "created": 1794274030,
+        "customer": null,
+        "customer_account": null,
+        "livemode": false,
+        "metadata": {},
+        "shared_payment_granted_token": null,
+        "type": "card"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/v1/payment_intents",
+      "path_refs": {},
+      "params": {
+        "amount": 2500,
+        "currency": "usd",
+        "customer": {
+          "$ref": {
+            "step": "q44_customer",
+            "field": "id"
+          }
+        },
+        "payment_method": {
+          "$ref": {
+            "step": "pm",
+            "field": "id"
+          }
+        },
+        "confirm": true,
+        "payment_method_types": [
+          "card"
+        ]
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 402,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "error": {
+          "advice_code": "confirm_card_data",
+          "charge": "ch_3Ua3q6K8wvOOectL0JyQGsZO",
+          "code": "expired_card",
+          "decline_code": "expired_card",
+          "doc_url": "https://stripe.com/docs/error-codes/expired-card",
+          "message": "Your card has expired.",
+          "network_advice_code": "03",
+          "network_decline_code": "54",
+          "param": "exp_month",
+          "payment_intent": {
+            "id": "pi_3Ua3q6K8wvOOectL0bUpRivR",
+            "object": "payment_intent",
+            "allowed_payment_method_types": null,
+            "amount": 2500,
+            "amount_capturable": 0,
+            "amount_details": {
+              "tip": {}
+            },
+            "amount_received": 0,
+            "application": null,
+            "application_fee_amount": null,
+            "automatic_payment_methods": null,
+            "canceled_at": null,
+            "cancellation_reason": null,
+            "capture_method": "automatic_async",
+            "client_secret": "pi_3Ua3q6K8wvOOectL0bUpRivR_secret_F2blpzhmlQvyopKLPRlH3AyjR",
+            "confirmation_method": "automatic",
+            "created": 1794274030,
+            "currency": "usd",
+            "customer": "cus_VbGMexlyFhIpqI",
+            "customer_account": null,
+            "description": null,
+            "excluded_payment_method_types": null,
+            "last_payment_error": {
+              "advice_code": "confirm_card_data",
+              "charge": "ch_3Ua3q6K8wvOOectL0JyQGsZO",
+              "code": "expired_card",
+              "decline_code": "expired_card",
+              "doc_url": "https://stripe.com/docs/error-codes/expired-card",
+              "message": "Your card has expired.",
+              "network_advice_code": "03",
+              "network_decline_code": "54",
+              "param": "exp_month",
+              "payment_method": {
+                "id": "pm_1Ua3q6K8wvOOectLr4snlkhs",
+                "object": "payment_method",
+                "allow_redisplay": "unspecified",
+                "billing_details": {
+                  "address": {
+                    "city": null,
+                    "country": null,
+                    "line1": null,
+                    "line2": null,
+                    "postal_code": null,
+                    "state": null
+                  },
+                  "email": null,
+                  "name": null,
+                  "phone": null,
+                  "tax_id": null
+                },
+                "card": {
+                  "brand": "visa",
+                  "checks": {
+                    "address_line1_check": null,
+                    "address_postal_code_check": null,
+                    "cvc_check": "pass"
+                  },
+                  "country": "US",
+                  "display_brand": "visa",
+                  "exp_month": 11,
+                  "exp_year": 2027,
+                  "fingerprint": "SSoSW4Mu32w87E2k",
+                  "funding": "credit",
+                  "generated_from": null,
+                  "last4": "0069",
+                  "networks": {
+                    "available": [
+                      "visa"
+                    ],
+                    "preferred": null
+                  },
+                  "regulated_status": "unregulated",
+                  "three_d_secure_usage": {
+                    "supported": true
+                  },
+                  "wallet": null
+                },
+                "created": 1794274030,
+                "customer": null,
+                "customer_account": null,
+                "livemode": false,
+                "metadata": {},
+                "shared_payment_granted_token": null,
+                "type": "card"
+              },
+              "payment_method_type": "card",
+              "type": "card_error"
+            },
+            "latest_charge": "ch_3Ua3q6K8wvOOectL0JyQGsZO",
+            "livemode": false,
+            "managed_payments": {
+              "enabled": false
+            },
+            "metadata": {},
+            "next_action": null,
+            "on_behalf_of": null,
+            "payment_method": null,
+            "payment_method_configuration_details": null,
+            "payment_method_options": {
+              "card": {
+                "installments": null,
+                "mandate_options": null,
+                "network": null,
+                "request_three_d_secure": "automatic"
+              }
+            },
+            "payment_method_types": [
+              "card"
+            ],
+            "payment_record": null,
+            "processing": null,
+            "receipt_email": null,
+            "review": null,
+            "setup_future_usage": null,
+            "shared_payment_granted_token": null,
+            "shipping": null,
+            "source": null,
+            "statement_descriptor": null,
+            "statement_descriptor_suffix": null,
+            "status": "requires_payment_method",
+            "transfer_data": null,
+            "transfer_group": null
+          },
+          "payment_method": {
+            "id": "pm_1Ua3q6K8wvOOectLr4snlkhs",
+            "object": "payment_method",
+            "allow_redisplay": "unspecified",
+            "billing_details": {
+              "address": {
+                "city": null,
+                "country": null,
+                "line1": null,
+                "line2": null,
+                "postal_code": null,
+                "state": null
+              },
+              "email": null,
+              "name": null,
+              "phone": null,
+              "tax_id": null
+            },
+            "card": {
+              "brand": "visa",
+              "checks": {
+                "address_line1_check": null,
+                "address_postal_code_check": null,
+                "cvc_check": "pass"
+              },
+              "country": "US",
+              "display_brand": "visa",
+              "exp_month": 11,
+              "exp_year": 2027,
+              "fingerprint": "SSoSW4Mu32w87E2k",
+              "funding": "credit",
+              "generated_from": null,
+              "last4": "0069",
+              "networks": {
+                "available": [
+                  "visa"
+                ],
+                "preferred": null
+              },
+              "regulated_status": "unregulated",
+              "three_d_secure_usage": {
+                "supported": true
+              },
+              "wallet": null
+            },
+            "created": 1794274030,
+            "customer": null,
+            "customer_account": null,
+            "livemode": false,
+            "metadata": {},
+            "shared_payment_granted_token": null,
+            "type": "card"
+          },
+          "request_log_url": "<redacted:request_log_url>",
+          "type": "card_error"
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/v1/charges",
+      "path_refs": {},
+      "params": {
+        "customer": {
+          "$ref": {
+            "step": "q44_customer",
+            "field": "id"
+          }
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "object": "list",
+        "data": [
+          {
+            "id": "ch_3Ua3q6K8wvOOectL0JyQGsZO",
+            "object": "charge",
+            "amount": 2500,
+            "amount_captured": 0,
+            "amount_refunded": 0,
+            "application": null,
+            "application_fee": null,
+            "application_fee_amount": null,
+            "balance_transaction": null,
+            "billing_details": {
+              "address": {
+                "city": null,
+                "country": null,
+                "line1": null,
+                "line2": null,
+                "postal_code": null,
+                "state": null
+              },
+              "email": null,
+              "name": null,
+              "phone": null,
+              "tax_id": null
+            },
+            "calculated_statement_descriptor": "Stripe",
+            "captured": false,
+            "created": 1794274031,
+            "currency": "usd",
+            "customer": "cus_VbGMexlyFhIpqI",
+            "description": null,
+            "destination": null,
+            "dispute": null,
+            "disputed": false,
+            "failure_balance_transaction": null,
+            "failure_code": "expired_card",
+            "failure_message": "Your card has expired.",
+            "fraud_details": {},
+            "livemode": false,
+            "metadata": {},
+            "on_behalf_of": null,
+            "order": null,
+            "outcome": {
+              "advice_code": "confirm_card_data",
+              "network_advice_code": "03",
+              "network_decline_code": "54",
+              "network_status": "declined_by_network",
+              "reason": "expired_card",
+              "risk_level": "normal",
+              "risk_score": 4,
+              "seller_message": "The bank returned the decline code `expired_card`.",
+              "type": "issuer_declined"
+            },
+            "paid": false,
+            "payment_intent": "pi_3Ua3q6K8wvOOectL0bUpRivR",
+            "payment_method": "pm_1Ua3q6K8wvOOectLr4snlkhs",
+            "payment_method_details": {
+              "card": {
+                "amount_authorized": null,
+                "authorization_code": "789180",
+                "brand": "visa",
+                "checks": {
+                  "address_line1_check": null,
+                  "address_postal_code_check": null,
+                  "cvc_check": "pass"
+                },
+                "country": "US",
+                "electronic_commerce_indicator": "07",
+                "exp_month": 11,
+                "exp_year": 2027,
+                "extended_authorization": {
+                  "status": "disabled"
+                },
+                "fingerprint": "SSoSW4Mu32w87E2k",
+                "funding": "credit",
+                "incremental_authorization": {
+                  "status": "unavailable"
+                },
+                "installments": null,
+                "last4": "0069",
+                "mandate": null,
+                "multicapture": {
+                  "status": "unavailable"
+                },
+                "network": "visa",
+                "network_token": {
+                  "used": false
+                },
+                "network_transaction_id": "838311183875277",
+                "overcapture": {
+                  "maximum_amount_capturable": 2500,
+                  "status": "unavailable"
+                },
+                "regulated_status": "unregulated",
+                "three_d_secure": null,
+                "transaction_link_id": null,
+                "wallet": null
+              },
+              "type": "card"
+            },
+            "radar_options": {},
+            "receipt_email": null,
+            "receipt_number": null,
+            "receipt_url": null,
+            "refunded": false,
+            "review": null,
+            "shipping": null,
+            "source": null,
+            "source_transfer": null,
+            "statement_descriptor": null,
+            "statement_descriptor_suffix": null,
+            "status": "failed",
+            "transfer_data": null,
+            "transfer_group": null
+          }
+        ],
+        "has_more": false,
+        "url": "/v1/charges"
+      }
+    }
+  ]
+}

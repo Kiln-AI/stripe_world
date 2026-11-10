@@ -1,0 +1,242 @@
+{
+  "scenario": "q55_address_line2_unset",
+  "description": "Q-55: a customer with line2; update address[line2]=\"\"; set it again; then send an address without line2.",
+  "recorded_at": "2026-11-10T01:17:12+00:00",
+  "stripe_version_pin": "2026-08-26.dahlia",
+  "steps": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/v1/customers",
+      "path_refs": {},
+      "params": {
+        "email": "q55@conformance.stripeapi.invalid",
+        "name": "Probe q55",
+        "address": {
+          "line1": "1 Main St",
+          "line2": "Suite 5",
+          "city": "Austin",
+          "state": "TX",
+          "postal_code": "78701",
+          "country": "US"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": "q55_customer",
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGCHe81g3Y6at",
+        "object": "customer",
+        "address": {
+          "city": "Austin",
+          "country": "US",
+          "line1": "1 Main St",
+          "line2": "Suite 5",
+          "postal_code": "78701",
+          "state": "TX"
+        },
+        "balance": 0,
+        "created": 1794273431,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q55@conformance.stripeapi.invalid",
+        "invoice_prefix": "0OCI2RKK",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q55",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/v1/customers/{customer}",
+      "path_refs": {
+        "customer": {
+          "step": "q55_customer",
+          "field": "id"
+        }
+      },
+      "params": {
+        "address": {
+          "line2": ""
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGCHe81g3Y6at",
+        "object": "customer",
+        "address": {
+          "city": null,
+          "country": null,
+          "line1": null,
+          "line2": "",
+          "postal_code": null,
+          "state": null
+        },
+        "balance": 0,
+        "created": 1794273431,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q55@conformance.stripeapi.invalid",
+        "invoice_prefix": "0OCI2RKK",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q55",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/v1/customers/{customer}",
+      "path_refs": {
+        "customer": {
+          "step": "q55_customer",
+          "field": "id"
+        }
+      },
+      "params": {
+        "address": {
+          "line2": "Suite 6"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGCHe81g3Y6at",
+        "object": "customer",
+        "address": {
+          "city": null,
+          "country": null,
+          "line1": null,
+          "line2": "Suite 6",
+          "postal_code": null,
+          "state": null
+        },
+        "balance": 0,
+        "created": 1794273431,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q55@conformance.stripeapi.invalid",
+        "invoice_prefix": "0OCI2RKK",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q55",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/v1/customers/{customer}",
+      "path_refs": {
+        "customer": {
+          "step": "q55_customer",
+          "field": "id"
+        }
+      },
+      "params": {
+        "address": {
+          "line1": "2 Main St",
+          "city": "Austin",
+          "state": "TX",
+          "postal_code": "78701",
+          "country": "US"
+        }
+      },
+      "idempotency_key": null,
+      "binds_as": null,
+      "recorded_status": 200,
+      "recorded_stripe_version": "2026-08-26.dahlia",
+      "recorded_body": {
+        "id": "cus_VbGCHe81g3Y6at",
+        "object": "customer",
+        "address": {
+          "city": "Austin",
+          "country": "US",
+          "line1": "2 Main St",
+          "line2": null,
+          "postal_code": "78701",
+          "state": "TX"
+        },
+        "balance": 0,
+        "created": 1794273431,
+        "currency": null,
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "q55@conformance.stripeapi.invalid",
+        "invoice_prefix": "0OCI2RKK",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {},
+        "name": "Probe q55",
+        "next_invoice_sequence": 1,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": null
+      }
+    }
+  ]
+}
