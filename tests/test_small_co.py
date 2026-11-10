@@ -169,6 +169,10 @@ def test_leo_is_past_due_mid_dunning(instance: seahaven.Instance) -> None:
     assert invoice["created"] == _unix("2026-08-30T10:00")
     assert invoice["next_payment_attempt"] > NOW_UNIX
     assert _default_card_last4(instance, "leo@marchettichem.com") == "0341"
+    # The automatic renewal failed, so Leo -- and only Leo -- is delinquent (spec3
+    # `customer.delinquent`).
+    delinquent = _read(instance, "/v1/customers", {"limit": 100})["data"]
+    assert [c["email"] for c in delinquent if c["delinquent"]] == ["leo@marchettichem.com"]
 
 
 def test_trials_without_a_card(instance: seahaven.Instance) -> None:

@@ -21,6 +21,7 @@ from fixtures_src.replay.checks import Expectation, check_fixture
 from fixtures_src.replay.client import Client
 from fixtures_src.replay.clock import plus
 from fixtures_src.replay.finish import (
+    mark_overdue_invoices,
     prune_ended_discounts,
     refresh_balance_statuses,
     refresh_coupon_validity,
@@ -139,5 +140,6 @@ def build(inst: seahaven.Instance) -> None:
         refresh_balance_statuses(ctx, now=NOW)
         refresh_coupon_validity(ctx, now=NOW)
         prune_ended_discounts(ctx, now=NOW)
+        mark_overdue_invoices(ctx, now=NOW)
         trim_events(ctx, now=NOW)
     check_fixture(inst.inspect(), now=NOW, expect=EXPECTATIONS)

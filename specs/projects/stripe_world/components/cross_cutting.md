@@ -766,6 +766,13 @@ Route(..., response_object="customer", envelope="object")   # or envelope="list"
    three segments and valid; `lines.price` is an error with the `data.` hint. This is the `data.`
    prefix rule applied wherever a list appears, not only at the top, which is what Stripe does and
    what `x-expandableFields: ["data"]` on every list envelope encodes.
+   4a. **A plain JSON array is not a list envelope** and takes no `data.`: the walk continues on its
+   item schema. An array of `string | $ref` (`subscription.discounts`, `invoice.discounts`) inflates
+   each id (spec3: "Use `expand[]=discounts` to expand each discount"); an array of embedded objects
+   (`total_discount_amounts`) is traversed, so `total_discount_amounts.discount` and
+   `lines.data.discount_amounts.discount` are valid paths. Discounts have no table (data_model §6):
+   they are rebuilt from the inline objects their subscription or invoice stores
+   (`serialize/discounts.py`).
 
 The successful result is a `PathTrie`: `["customer", "customer.default_source", "payment_intent"]`
 becomes `{"customer": {"default_source": {}}, "payment_intent": {}}`. Merging paths into a trie is

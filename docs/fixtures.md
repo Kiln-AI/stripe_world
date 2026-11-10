@@ -728,11 +728,11 @@ SELECT status, count(*) AS n FROM subscriptions GROUP BY status ORDER BY status
 
 ```json rows
 [
-  {"status": "active", "n": 254},
+  {"status": "active", "n": 253},
   {"status": "canceled", "n": 138},
   {"status": "incomplete", "n": 1},
   {"status": "incomplete_expired", "n": 3},
-  {"status": "past_due", "n": 12},
+  {"status": "past_due", "n": 13},
   {"status": "paused", "n": 8},
   {"status": "trialing", "n": 10},
   {"status": "unpaid", "n": 3}

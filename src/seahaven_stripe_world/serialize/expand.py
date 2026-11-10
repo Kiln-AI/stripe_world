@@ -65,7 +65,7 @@ _REF = re.compile(r"#/components/schemas/([A-Za-z0-9_.\-]+)")
 
 type PathTrie = dict[str, PathTrie]
 
-EdgeKind = Literal["reference", "embedded", "array", "inline_list"]
+EdgeKind = Literal["reference", "embedded", "array", "ref_array", "inline_list"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,14 +177,12 @@ def validate_paths(
                     raise cannot_expand(token, exists=True)
                 edge = _make_edge(schema, segment)
                 edges[segment] = edge
-            if edge.kind in ("array", "inline_list"):
+            if edge.kind == "inline_list":
                 # A nested list envelope is addressed through its `data`, the
                 # same prefix rule as a top-level list (`lines.data.price`)
                 # — `components/cross_cutting.md` §3.3.2 step 4. `data` is a
                 # prefix marker, not an edge: the walk continues on the item.
-                # A bare array field is a harmless no-op — its values are
-                # always full objects already — and a bare inline list is the
-                # expansion itself.
+                # A bare inline list is the expansion itself.
                 index += 1
                 if index >= len(segments):
                     break
@@ -194,6 +192,13 @@ def validate_paths(
                 edges = edge.children
                 index += 1
                 continue
+            # A plain JSON array is not a list envelope: it has no `data`, so
+            # the walk continues on its item schema with no prefix
+            # (§3.3.2 step 4a). `expand[]=discounts` inflates each id of a
+            # `string | discount` array (spec3 `subscription.discounts`: "Use
+            # `expand[]=discounts` to expand each discount"), and
+            # `total_discount_amounts.discount` reaches into each embedded
+            # amount (2026-08-26.dahlia).
             schema = edge.target
             edges = edge.children
             index += 1
@@ -204,7 +209,12 @@ def _make_edge(schema_name: str, field_name: str) -> _Edge:
     kind: EdgeKind
     prop = spec_document()["components"]["schemas"][schema_name]["properties"][field_name]
     if prop.get("type") == "array" or "items" in prop:
-        kind = "array"
+        # An array of `string | $ref` (`discounts`) holds expandable ids; an
+        # array of `$ref` (`total_discount_amounts`, `default_tax_rates`)
+        # holds objects that are already whole.
+        items = prop.get("items")
+        expandable = isinstance(items, dict) and _has_string_member(items) and _first_ref(items)
+        kind = "ref_array" if expandable else "array"
     elif _has_string_member(prop):
         kind = "reference"
     elif _inline_list_item(prop) is not None:
@@ -247,8 +257,8 @@ def _first_ref(prop: dict) -> str | None:
     if "$ref" in prop:
         return _ref_name(prop["$ref"])
     items = prop.get("items")
-    if isinstance(items, dict) and "$ref" in items:
-        return _ref_name(items["$ref"])
+    if isinstance(items, dict):
+        return _first_ref(items)
     for member in prop.get("anyOf", prop.get("oneOf", [])):
         if "$ref" in member:
             name = _ref_name(member["$ref"])
@@ -305,6 +315,20 @@ def _inflate_level(
 
     for field_name, edge in edges.items():
         values = [(obj, obj.get(field_name)) for obj in frontier]
+        if edge.kind == "ref_array" and edge.target:
+            ids = [
+                member
+                for _, value in values
+                if isinstance(value, list)
+                for member in value
+                if isinstance(member, str)
+            ]
+            cache = _resolve(ctx, BY_OBJECT, edge, ids)
+            for obj, value in values:
+                if isinstance(value, list):
+                    obj[field_name] = [
+                        cache[member] if isinstance(member, str) else member for member in value
+                    ]
         if edge.kind == "reference" and edge.target:
             if edge.polymorphic is not None:
                 # The prefix names the table: one batched fetch per prefix,
@@ -323,7 +347,7 @@ def _inflate_level(
                         obj[field_name] = resolved[value]
             else:
                 ids = [value for _, value in values if isinstance(value, str)]
-                cache = _fetch(ctx, BY_OBJECT, edge, ids)
+                cache = _resolve(ctx, BY_OBJECT, edge, ids)
                 for obj, value in values:
                     if isinstance(value, str):
                         obj[field_name] = cache[value]
@@ -371,6 +395,12 @@ def _inflate_level(
                 substituted = obj[field_name]
                 if isinstance(substituted, dict):
                     deeper.append(substituted)
+            elif isinstance(value, list):
+                # A plain array: its members, inflated above for a
+                # `ref_array`, are the next level's objects.
+                members = obj[field_name]
+                if isinstance(members, list):
+                    deeper.extend(member for member in members if isinstance(member, dict))
             elif isinstance(value, dict):
                 items = value[DATA] if value.get("object") == "list" else [value]
                 deeper.extend(item for item in items if isinstance(item, dict))
@@ -414,6 +444,23 @@ def _inflate_inline_list(
             "has_more": len(items) > INLINE_PAGE,
             "url": inline.url_template.format(id=obj["id"]),
         }
+
+
+def _resolve(
+    ctx: seahaven.Ctx,
+    by_object: dict[str, Any],
+    edge: _Edge,
+    ids: Sequence[str],
+) -> dict[str, dict[str, object]]:
+    """`_fetch`, except for a discount: discounts have no table and no
+    resource (`data_model.md` §6; spec3 `discount.id`: "Discounts can't be
+    fetched by ID"), so they are rebuilt from the inline objects their
+    subscription or invoice stores (`serialize.discounts`)."""
+    if edge.target == "discount":
+        from seahaven_stripe_world.serialize import discounts
+
+        return discounts.resolve(ctx, ids)
+    return _fetch(ctx, by_object, edge, ids)
 
 
 def _fetch(

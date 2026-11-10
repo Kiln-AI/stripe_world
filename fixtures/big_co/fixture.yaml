@@ -1,4 +1,4 @@
-created_at: '2026-11-09T23:56:16.443Z'
+created_at: '2026-11-10T00:24:52.996Z'
 description: 'Ostrander Systems, a Denver company selling field-service software to
   HVAC, plumbing and electrical contractors, as a test-mode Stripe account: about
   430 business customers over 18 months, from a migration off a legacy billing system
@@ -7,7 +7,7 @@ description: 'Ostrander Systems, a Denver company selling field-service software
   notes and daily payouts, plus scripted loose ends and a hand-written cast of about
   50 customers whose states overlap. Good for evals that need a realistic account
   at scale: pagination, search, aggregation and needle-in-a-haystack lookups.'
-file_sha256: 7bd1f040ccd8d7a468fe5ee18df7df946ba3415d19f0733b5d3c6696bcd74eab
+file_sha256: b51cc6158b57fd2edacacdc52a5cea4e36a6b33a504982dcff42a3c9a37c15d1
 format_version: 1
 id: big_co
 now: '2026-09-01T14:00:00.000Z'

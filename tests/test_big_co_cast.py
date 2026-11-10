@@ -7,6 +7,7 @@ The visibility tests go through `stripe_api_read` with the real MCP catalogue, n
 suite's widened one, so every fact they assert is one an agent can reach.
 """
 
+import json
 from itertools import pairwise
 from typing import Any
 
@@ -322,6 +323,23 @@ def test_precedent_invoice_text(instance: seahaven.Instance) -> None:
     )
 
 
+def test_precedent_schedule_phases_carry_the_subscription_tax_rates(
+    instance: seahaven.Instance,
+) -> None:
+    """Every phase of every schedule bills with its subscription's `default_tax_rates` (ramps and
+    downgrades, cast and drawn alike): a phase that omitted them would bill untaxed."""
+    rows = _rows(
+        instance,
+        "SELECT s.id, s.phases, sub.default_tax_rates FROM subscription_schedules s"
+        " JOIN subscriptions sub ON sub.id = s.subscription",
+    )
+    assert rows
+    for row in rows:
+        want = json.loads(row["default_tax_rates"])
+        for phase in json.loads(row["phases"]):
+            assert phase.get("default_tax_rates", []) == want, row["id"]
+
+
 def test_payouts_are_automatic(instance: seahaven.Instance) -> None:
     """The daily payouts run on Stripe's automatic schedule, so `payout=` reconciliation applies."""
     payouts = _all(instance, "GetPayouts")
@@ -565,6 +583,17 @@ def test_p11_locations_tied_in_metadata(instance: seahaven.Instance) -> None:
     child_sub = _sub(instance, "riverstone_fw")
     assert child_sub["metadata"]["master_agreement"] == _sub(instance, "riverstone")["id"]
     assert len(child_sub["discounts"]) == 1 and len(_sub(instance, "riverstone")["discounts"]) == 1
+    # The child carries the parent's code, readable by expanding the discounts (gate F1).
+    coupons = []
+    for key in ("riverstone", "riverstone_fw"):
+        (sub,) = _read(
+            instance,
+            "GetSubscriptions",
+            customer=_customer(instance, key)["id"],
+            expand=["data.discounts"],
+        )["data"]
+        coupons.append(sub["discounts"][0]["source"]["coupon"])
+    assert coupons == ["MSPG10", "MSPG10"]
     for key in ("keystone", "ironwood", "thistle_creek"):
         assert _customer(instance, key)[
             "description"
@@ -622,3 +651,11 @@ def test_p16_downgrade_at_renewal(instance: seahaven.Instance) -> None:
         price = schedule["phases"][1]["items"][0]["price"]
         price_id = price if isinstance(price, str) else price["id"]
         assert _read(instance, "GetPricesPrice", price=price_id)["lookup_key"] == later
+        # Every phase carries the subscription's own tax rates (QUIRKS Q-63).
+        sub = _sub(instance, key)
+        rates = [r["id"] for r in sub["default_tax_rates"]]
+        assert rates
+        for phase in schedule["phases"]:
+            assert [
+                r if isinstance(r, str) else r["id"] for r in phase["default_tax_rates"]
+            ] == rates

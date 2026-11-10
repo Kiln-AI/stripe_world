@@ -34,7 +34,7 @@ from seahaven_stripe_world.stripe_errors import invalid_request
 if TYPE_CHECKING:
     from seahaven_stripe_world.dispatch.response import Request
 
-__all__ = ["ACCOUNT_DEFAULT_CURRENCY", "FIELDS", "SPEC"]
+__all__ = ["ACCOUNT_DEFAULT_CURRENCY", "FIELDS", "SPEC", "set_delinquent"]
 
 CUS = ("cus_",)
 
@@ -289,6 +289,35 @@ def _mint_untaken_prefix(ctx: seahaven.Ctx) -> str:
         if ctx.db.one("SELECT id FROM customers WHERE invoice_prefix = ?", prefix) is None:
             return prefix
     raise seahaven.WorldBug("100 minted invoice prefixes all collided; the id stream is suspect")
+
+
+def set_delinquent(ctx: seahaven.Ctx, customer_id: str, value: bool) -> None:
+    """Record the latest invoice state change on `customer.delinquent`.
+
+    spec3 (`customer.delinquent`, 2026-08-26.dahlia): "Tracks the most recent
+    state change on any invoice belonging to the customer. Paying an invoice or
+    marking it uncollectible via the API will set this field to false. An
+    automatic payment failure or passing the `invoice.due_date` will set this
+    field to `true`. If an invoice becomes uncollectible by dunning,
+    `delinquent` doesn't reset to `false`." So it is last-writer-wins, not a
+    count of open invoices: the callers are the state changes themselves
+    (`invoicing.pay_invoice(automatic=True)`, `dunning.record_failed_attempt`,
+    `subscription_lifecycle.mark_overdue`; `invoicing._mark_paid`,
+    `_roll_below_minimum` and the routed `/mark_uncollectible`). Voiding is not
+    one of the documented changes and leaves the field alone.
+
+    Known difference: no `customer.updated` event is emitted for the flip.
+    Whether Stripe sends one is unprobed, and emitting it would mint `evt_` ids
+    partway through a company fixture's history and shift every id after it
+    (declared in `tests/conformance/allowed_differences.py`). The row is only
+    written when the value changes.
+    """
+    ctx.db.execute(
+        "UPDATE customers SET delinquent = ? WHERE id = ? AND delinquent IS NOT ?",
+        int(value),
+        customer_id,
+        int(value),
+    )
 
 
 def _before_create(ctx: seahaven.Ctx, req: Request, cols: dict[str, object]) -> dict[str, object]:

@@ -2306,6 +2306,18 @@ STRUCTURAL_DIFFERENCES: list[str] = [
     "timestamps are identical under the frozen clock, so id order (which "
     "is seeded-random) determines the page (cross_cutting §3.2.2). "
     "Structural until the `seq` column decision is taken (§8.2).",
+    "`customer.delinquent` flips (an automatic payment failure or a passed "
+    "due date sets it, a payment or an API mark-uncollectible resets it; "
+    "`resources.customers.set_delinquent`) emit no `customer.updated` "
+    "event. Whether Stripe sends one is unprobed, and minting one would "
+    "shift every later id of a company fixture's replay.",
+    "A send_invoice subscription past its invoice's due date becomes "
+    "`past_due` (`subscription_lifecycle.mark_overdue`) and stays there: "
+    "the account's further deadline, after which Stripe cancels it or "
+    "marks it `unpaid`, is not modelled. Like every time-driven "
+    "transition it never self-fires under the frozen clock; a company "
+    "fixture applies it at the end of its build "
+    "(`fixtures_src/replay/finish.py` `mark_overdue_invoices`).",
 ]
 
 # --- Matching --------------------------------------------------------------------

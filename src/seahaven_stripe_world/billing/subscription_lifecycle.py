@@ -28,7 +28,7 @@ from seahaven_stripe_world import _ids, _json, _seq, _time
 from seahaven_stripe_world.billing import invoicing, proration
 from seahaven_stripe_world.billing._money import round_half_up
 from seahaven_stripe_world.billing.invoicing import DiscountSpec, TaxRateSpec
-from seahaven_stripe_world.resources import _lookup, coupons, events, payment_intents
+from seahaven_stripe_world.resources import _lookup, coupons, customers, events, payment_intents
 from seahaven_stripe_world.serialize.fields import instance_livemode
 from seahaven_stripe_world.stripe_errors import StripeApiError, invalid_request, resource_missing
 
@@ -45,6 +45,7 @@ __all__ = [
     "create_subscription",
     "discount_ended",
     "expire_incomplete",
+    "mark_overdue",
     "on_invoice_paid",
     "resume_subscription",
     "transition",
@@ -1180,6 +1181,7 @@ def _conversion_invoice(
                 period_end=abandoned_ends[item["id"]],
                 description=f"Unused time on {product['name']}{with_off} after {after}",
                 proration=True,
+                tax_rates=invoicing.item_tax_specs(ctx, item["tax_rates"]),
             )
         )
     for item in items:
@@ -1199,6 +1201,7 @@ def _conversion_invoice(
                 period_start=now,
                 period_end=trial_end,
                 description=f"Free trial for {quantity} \u00d7 {product['name']}",
+                tax_rates=invoicing.item_tax_specs(ctx, item["tax_rates"]),
             )
         )
     swept, swept_ids = _pending_sweep(ctx, row)
@@ -1243,7 +1246,7 @@ def _conversion_invoice(
     # Latest before pay: the once-coupon netted into the credit is consumed
     # by the paid hook, which keys on the subscription's latest invoice.
     _set_latest_invoice(ctx, row["id"], invoice["id"])
-    invoicing.pay_invoice(ctx, invoice["id"], sub_row=row)
+    invoicing.pay_invoice(ctx, invoice["id"], sub_row=row, automatic=True)
 
 
 # --- the trial-end path ---------------------------------------------------------------
@@ -1367,7 +1370,7 @@ def trial_end_now(
         # Latest before pay: `on_invoice_paid` keys on the subscription's
         # latest invoice, and the once-coupon consumption rides on it.
         _set_latest_invoice(ctx, row["id"], invoice["id"])
-        outcome = invoicing.pay_invoice(ctx, invoice["id"], sub_row=row)
+        outcome = invoicing.pay_invoice(ctx, invoice["id"], sub_row=row, automatic=True)
         if outcome["outcome"] != "paid":
             # The post-trial charge that fails lands the subscription in
             # `past_due` (billing_engine §1's trialing row); the parked
@@ -2077,7 +2080,7 @@ def emit_proration_side_effects(
         # with its auto-advance window.
         return
     invoicing.finalize_invoice(ctx, invoice["id"])
-    outcome = invoicing.pay_invoice(ctx, invoice["id"], sub_row=sub_row)
+    outcome = invoicing.pay_invoice(ctx, invoice["id"], sub_row=sub_row, automatic=True)
     if outcome["outcome"] != "paid":
         # The failed collection lands the subscription in `past_due`
         # (billing_engine §1's charge-fails row); the open invoice is the
@@ -2462,6 +2465,55 @@ def on_invoice_paid(ctx: seahaven.Ctx, invoice_id: str) -> dict[str, Any] | None
     return body
 
 
+def mark_overdue(ctx: seahaven.Ctx, invoice_id: str) -> dict[str, Any] | None:
+    """An open invoice's `due_date` has passed (billing_engine §1's
+    `due_date_passed` row): the customer turns `delinquent` ("passing the
+    `invoice.due_date` will set this field to `true`", spec3
+    `customer.delinquent`, 2026-08-26.dahlia), `invoice.overdue` is emitted,
+    and when the invoice is the latest of an `active` `send_invoice`
+    subscription that subscription becomes `past_due` with
+    `customer.subscription.updated` (spec3 `subscription.status`: "If
+    subscription `collection_method=send_invoice` it becomes `past_due` when
+    its invoice is not paid by the due date"). `on_invoice_paid` already brings
+    it back to `active` when the invoice is paid. Answers the subscription's
+    new body, or None when no subscription moved.
+
+    Time-driven, so never self-firing under this world's frozen clock
+    (billing_engine §7): a caller who advances time calls it at the due date
+    -- a company fixture's finishing pass
+    (`fixtures_src/replay/finish.py` `mark_overdue_invoices`), or a test. The
+    account's further deadline after which Stripe cancels the subscription or
+    marks it `unpaid` is not modelled: an overdue `send_invoice` subscription
+    stays `past_due` (declared in `tests/conformance/allowed_differences.py`).
+    """
+    invoice = _lookup.require_row(ctx, "invoices", "invoice", invoice_id, param="invoice")
+    if invoice["status"] != "open" or invoice["due_date"] is None:
+        raise seahaven.WorldBug(f"mark_overdue on an invoice with no open due date: {invoice_id}")
+    if invoice["due_date"] > ctx.clock.iso():
+        raise seahaven.WorldBug(f"mark_overdue before {invoice_id}'s due date")
+    customers.set_delinquent(ctx, invoice["customer"], True)
+    moved: dict[str, Any] | None = None
+    sub_id = invoice["parent_subscription"]
+    row = _re_read(ctx, sub_id) if sub_id is not None else None
+    if (
+        row is not None
+        and row["latest_invoice"] == invoice_id
+        and row["collection_method"] == "send_invoice"
+        and row["status"] == "active"
+    ):
+        old_body = _serialize(ctx, row)
+        _set_status(ctx, row["id"], "past_due")
+        moved = _serialize(ctx, _re_read(ctx, row["id"]))
+        events.emit_event(
+            ctx,
+            type="customer.subscription.updated",
+            obj=moved,
+            previous=_previous(old_body, moved),
+        )
+    invoicing.emit_invoice_event(ctx, "invoice.overdue", invoicing._re_read(ctx, invoice_id))
+    return moved
+
+
 #: The statuses a boundary can roll from: `trialing` ends its trial,
 #: `active`/`past_due` renew, `unpaid` renews into drafts. Terminal rows
 #: renew nothing ever; `paused` generates no invoices at all (§1's
@@ -2566,7 +2618,7 @@ def advance_cycle(ctx: seahaven.Ctx, sub_id: str) -> dict[str, Any]:
     elif pause is not None and pause.get("behavior") == "mark_uncollectible":
         invoicing.mark_uncollectible_invoice(ctx, invoice["id"])
     elif row["collection_method"] == "charge_automatically":
-        outcome = invoicing.pay_invoice(ctx, invoice["id"], sub_row=row)
+        outcome = invoicing.pay_invoice(ctx, invoice["id"], sub_row=row, automatic=True)
         if outcome["outcome"] != "paid":
             _set_status(ctx, sub_id, "past_due")
     return _re_read(ctx, sub_id)

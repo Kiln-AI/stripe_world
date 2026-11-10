@@ -41,7 +41,7 @@ from fixtures_src.big_co.cast import (
     Subscribe,
 )
 from fixtures_src.big_co.shape import Shape
-from fixtures_src.big_co.simulate import SLA_SELECT_AT, Catalog, Lives
+from fixtures_src.big_co.simulate import SLA_SELECT_AT, Catalog, Lives, phase_tax
 from fixtures_src.replay import cards
 from fixtures_src.replay.client import Client
 from fixtures_src.replay.clock import plus
@@ -491,6 +491,7 @@ class CastStory:
             "price": self.catalog.prices[f"{tier}_{suffix}"],
             "quantity": min(high, max(low, current[0]["quantity"])),
         }
+        taxed = phase_tax(ctx, sub_id)
         schedule = self.client.call(
             ctx, "POST", "/v1/subscription_schedules",
             {"customer": customer, "from_subscription": sub_id},
@@ -504,10 +505,11 @@ class CastStory:
                 "phases": [
                     {
                         "items": current,
+                        **taxed,
                         "start_date": _time.to_unix(str(period["start_at"])),
                         "end_date": _time.to_unix(str(period["end_at"])),
                     },
-                    {"items": later, "iterations": 1},
+                    {"items": later, "iterations": 1, **taxed},
                 ],
             },
         )

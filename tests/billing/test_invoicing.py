@@ -4,6 +4,7 @@ composed), the customer-balance settlement, and the per-customer number
 sequence. Every number here is a Phase 12 probe value at
 `2026-08-26.dahlia`."""
 
+import dataclasses
 from fractions import Fraction
 from typing import Any
 
@@ -209,3 +210,57 @@ def test_the_customer_balance_settles_into_the_cbt_row(instance: seahaven.Instan
     fresh = instance.inspect().one("SELECT * FROM customers WHERE id = ?", cus["id"])
     assert fresh is not None
     assert fresh["balance"] == -600
+
+
+# --- line-level tax rates (QUIRKS Q-70) ---------------------------------------------------
+
+
+def test_a_lines_own_tax_rates_replace_the_invoice_level_rates() -> None:
+    """spec3 `invoiceitem.tax_rates` (2026-08-26.dahlia): "When set, the `default_tax_rates` on
+    the invoice do not apply to this invoice item." A line with its own rate is taxed by it
+    alone; a line without keeps the invoice's."""
+    own = invoicing.TaxRateSpec("txr_own", Fraction(10), False)
+    taxed = dataclasses.replace(_line(1000), tax_rates=(own,))
+    totals = invoicing.compute_totals(
+        [taxed, _line(2000)], currency="usd", tax_rates=[FIVE_PERCENT_GST]
+    )
+    assert [
+        [t["tax_rate_details"]["tax_rate"] for t in line["taxes"]] for line in totals.lines
+    ] == [
+        ["txr_own"],
+        ["txr_x"],
+    ]
+    assert [line["taxes"][0]["amount"] for line in totals.lines] == [100, 100]
+    assert totals.total == 3000 + 100 + 100
+    assert {t["tax_rate_details"]["tax_rate"]: t["amount"] for t in totals.total_taxes} == {
+        "txr_own": 100,
+        "txr_x": 100,
+    }
+
+
+def test_an_invoice_items_tax_rates_tax_its_draft(instance: seahaven.Instance) -> None:
+    """Through the routed surface (w0-08's path): a pending item carrying a tax rate, swept onto
+    a draft with no default rates, is taxed on the draft's totals."""
+    cus = api_write(instance, "POST", "/v1/customers", {"email": "tax@example.test"})["id"]
+    txr = api_write(
+        instance,
+        "POST",
+        "/v1/tax_rates",
+        {"display_name": "Sales tax", "percentage": 8, "jurisdiction": "US", "inclusive": False},
+    )["id"]
+    api_write(
+        instance,
+        "POST",
+        "/v1/invoiceitems",
+        {"customer": cus, "amount": 2500, "currency": "usd", "tax_rates": [txr]},
+    )
+    draft = api_write(
+        instance,
+        "POST",
+        "/v1/invoices",
+        {"customer": cus, "pending_invoice_items_behavior": "include"},
+    )
+    assert draft["subtotal"] == 2500
+    assert draft["total"] == 2700
+    assert draft["total_taxes"][0]["amount"] == 200
+    assert draft["lines"]["data"][0]["taxes"][0]["tax_rate_details"] == {"tax_rate": txr}

@@ -369,3 +369,107 @@ def test_expansion_writes_nothing(instance: seahaven.Instance) -> None:
     marker = len(instance.change_log())
     expand_on(instance, f"/v1/customers/{cus_id}", "default_source")
     assert len(instance.change_log()) == marker
+
+
+# --- discounts (FIXTURE_GATE F1, QUIRKS Q-60) ----------------------------------------------
+
+
+def _discounted_subscription(instance: seahaven.Instance) -> tuple[dict, str, str]:
+    """A paid subscription carrying a `forever` coupon: (its body, the customer, the coupon)."""
+    cus = created(instance)
+    pm = api_write(
+        instance, "POST", "/v1/payment_methods", {"type": "card", "card": {"token": "tok_visa"}}
+    )["id"]
+    api_write(instance, "POST", f"/v1/payment_methods/{pm}/attach", {"customer": cus})
+    api_write(
+        instance,
+        "POST",
+        f"/v1/customers/{cus}",
+        {"invoice_settings": {"default_payment_method": pm}},
+    )
+    prod = api_write(instance, "POST", "/v1/products", {"name": "expand suite"})["id"]
+    price = api_write(
+        instance,
+        "POST",
+        "/v1/prices",
+        {
+            "product": prod,
+            "unit_amount": 5000,
+            "currency": "usd",
+            "recurring": {"interval": "month"},
+        },
+    )["id"]
+    coupon = api_write(
+        instance,
+        "POST",
+        "/v1/coupons",
+        {"id": "GUILD10", "percent_off": 10, "duration": "forever", "name": "Guild: 10% off"},
+    )["id"]
+    sub = api_write(
+        instance,
+        "POST",
+        "/v1/subscriptions",
+        {"customer": cus, "items": [{"price": price}], "discounts": [{"coupon": coupon}]},
+    )
+    return sub, cus, coupon
+
+
+def test_expanding_subscription_discounts_returns_discount_objects(
+    instance: seahaven.Instance,
+) -> None:
+    """spec3 `subscription.discounts` (2026-08-26.dahlia): "Use `expand[]=discounts` to expand
+    each discount." At dahlia the coupon is `source.coupon`, an id until expanded itself."""
+    sub, cus, coupon = _discounted_subscription(instance)
+    (discount_id,) = sub["discounts"]
+    body = expand_on(instance, f"/v1/subscriptions/{sub['id']}", "discounts")
+    (discount,) = body["discounts"]
+    assert discount["id"] == discount_id
+    assert discount["object"] == "discount"
+    assert discount["source"] == {"type": "coupon", "coupon": coupon}
+    assert discount["customer"] == cus
+    assert discount["subscription"] == sub["id"]
+    assert discount["invoice"] is None
+    assert discount["end"] is None
+    assert isinstance(discount["start"], int)
+    deep = expand_on(instance, f"/v1/subscriptions/{sub['id']}", "discounts.source.coupon")
+    assert deep["discounts"][0]["source"]["coupon"]["name"] == "Guild: 10% off"
+
+
+def test_invoice_discount_paths_expand(instance: seahaven.Instance) -> None:
+    """The invoice's `discounts`, `total_discount_amounts.discount` and the line's
+    `discount_amounts.discount` all name the subscription's discount. A plain array (unlike a
+    list envelope such as `lines`) takes no `data.` segment."""
+    sub, _cus, coupon = _discounted_subscription(instance)
+    (discount_id,) = sub["discounts"]
+    invoice = expand_on(
+        instance,
+        f"/v1/invoices/{sub['latest_invoice']}",
+        "discounts",
+        "total_discount_amounts.discount",
+        "lines.data.discount_amounts.discount",
+    )
+    assert [d["id"] for d in invoice["discounts"]] == [discount_id]
+    (total,) = invoice["total_discount_amounts"]
+    assert total["amount"] == 500
+    assert total["discount"]["source"]["coupon"] == coupon
+    (line_amount,) = invoice["lines"]["data"][0]["discount_amounts"]
+    assert line_amount["discount"]["id"] == discount_id
+    listed = api_read(instance, "/v1/invoices", {"expand": ["data.discounts"]})
+    assert listed["data"][0]["discounts"][0]["object"] == "discount"
+
+
+def test_a_plain_array_takes_no_data_segment() -> None:
+    from seahaven_stripe_world.serialize.expand import validate_paths
+    from seahaven_stripe_world.stripe_errors import StripeApiError
+
+    trie = validate_paths(
+        ("total_discount_amounts.discount",), object_name="invoice", is_list=False
+    )
+    assert set(trie["total_discount_amounts"].children) == {"discount"}
+    with pytest.raises(StripeApiError, match="cannot be expanded"):
+        validate_paths(
+            ("total_discount_amounts.data.discount",), object_name="invoice", is_list=False
+        )
+    # dahlia's Discount has no top-level `coupon` (spec3 `discount`): only `source.coupon`.
+    with pytest.raises(StripeApiError, match="cannot be expanded"):
+        validate_paths(("discounts.coupon",), object_name="subscription", is_list=False)

@@ -26,7 +26,7 @@ from fixtures_src.replay.timeline import FixtureBuildError, Timeline
 from seahaven_stripe_world import _json, _time
 from seahaven_stripe_world.billing import invoicing
 
-__all__ = ["SLA_MEMO", "Catalog", "Lives", "business_days"]
+__all__ = ["SLA_MEMO", "Catalog", "Lives", "business_days", "phase_tax"]
 
 Run = Callable[[seahaven.Ctx], None]
 
@@ -994,6 +994,7 @@ class Lives:
                 "price": self.catalog.prices[f"{lower}_{_suffix(p)}"],
                 "quantity": min(high, max(low, current[0]["quantity"])),
             }
+            taxed = phase_tax(ctx, sub_id)
             schedule = self.client.call(
                 ctx,
                 "POST",
@@ -1009,10 +1010,11 @@ class Lives:
                     "phases": [
                         {
                             "items": current,
+                            **taxed,
                             "start_date": _time.to_unix(str(period["start_at"])),
                             "end_date": _time.to_unix(str(period["end_at"])),
                         },
-                        {"items": later, "iterations": 1},
+                        {"items": later, "iterations": 1, **taxed},
                     ],
                 },
             )
@@ -1082,3 +1084,13 @@ class Lives:
 
 def _suffix(p: Prospect) -> str:
     return "monthly" if p.interval == "month" else "annual"
+
+
+def phase_tax(ctx: seahaven.Ctx, sub_id: str) -> dict[str, Any]:
+    """The subscription's own `default_tax_rates`, for every phase of a schedule made from it: a
+    phase that omits them bills untaxed when it starts (spec3 `subscription_schedule` phase
+    `default_tax_rates`), and the account taxes every renewal. The ramp passes them the same way
+    (`Lives._ramp`). Read from the row, not drawn: the population's `rng` is untouched."""
+    row = ctx.db.one("SELECT default_tax_rates FROM subscriptions WHERE id = ?", sub_id)
+    rates = _json.loads(row["default_tax_rates"]) if row is not None else []
+    return {"default_tax_rates": list(rates)} if isinstance(rates, list) and rates else {}

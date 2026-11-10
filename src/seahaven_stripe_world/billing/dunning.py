@@ -226,6 +226,13 @@ def record_failed_attempt(
         from seahaven_stripe_world.billing import invoicing
 
         invoicing.emit_invoice_event(ctx, "invoice.payment_failed", _re_read(ctx, invoice_id))
+    if automatic:
+        # A retry the schedule made failed, whether or not the issuer saw it:
+        # "An automatic payment failure ... will set this field to `true`"
+        # (spec3 `customer.delinquent`).
+        from seahaven_stripe_world.resources import customers
+
+        customers.set_delinquent(ctx, str(row["customer"]), True)
     sub = _subscription_of(ctx, invoice_id)
     if sub is not None and schedule_exhausted(count, p):
         apply_end_of_schedule(ctx, str(sub["id"]))

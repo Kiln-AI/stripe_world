@@ -150,13 +150,21 @@ def test_inquiries_and_review(instance: seahaven.Instance) -> None:
 
 
 def test_overdue_enterprise_invoice(instance: seahaven.Instance) -> None:
-    """A 60-seat annual contract at $85/tech/month, its renewal unpaid 45 days past due."""
+    """A 60-seat annual contract at $85/tech/month, its renewal unpaid 45 days past due. Past its
+    due date a send_invoice subscription is `past_due` and its customer `delinquent` (spec3
+    `subscription.status`, `customer.delinquent`; the build's `mark_overdue_invoices` pass)."""
     sub = _sub_of(instance, "Halvorsen Mechanical Group")
     assert (sub["status"], sub["collection_method"], sub["days_until_due"]) == (
-        "active",
+        "past_due",
         "send_invoice",
         30,
     )
+    (customer,) = _rows(instance, "SELECT delinquent FROM customers WHERE id = ?", sub["customer"])
+    assert customer["delinquent"] == 1
+    listed = api_read(
+        instance, "/v1/subscriptions", {"status": "past_due", "limit": 100}, **TEST_MODE
+    )["data"]
+    assert sub["id"] in {s["id"] for s in listed}
     invoices = _rows(
         instance,
         "SELECT i.status, i.total, i.due_date, json_extract(i.status_transitions, '$.paid_at')"
@@ -235,6 +243,30 @@ def test_every_status_from_its_story(instance: seahaven.Instance) -> None:
             past_due["latest_invoice"],
         )
         assert invoice["status"] == "open" and invoice["next_payment_attempt"] > NOW
+
+
+def test_delinquent_follows_failed_automatic_payments(instance: seahaven.Instance) -> None:
+    """`customer.delinquent` is true for every customer whose subscription is past_due or unpaid,
+    and only for customers with a failed charge or an invoice past its due date (spec3: an
+    automatic payment failure or a passed `due_date` sets it; a payment resets it)."""
+    delinquent = {r["id"] for r in _rows(instance, "SELECT id FROM customers WHERE delinquent = 1")}
+    behind = {
+        r["customer"]
+        for r in _rows(
+            instance, "SELECT customer FROM subscriptions WHERE status IN ('past_due', 'unpaid')"
+        )
+    }
+    failed_or_overdue = {
+        r["customer"]
+        for r in _rows(
+            instance,
+            "SELECT customer FROM charges WHERE status = 'failed' UNION SELECT customer FROM"
+            " invoices WHERE status = 'open' AND due_date < ?",
+            NOW,
+        )
+    }
+    assert behind <= delinquent <= failed_or_overdue
+    assert 40 <= len(delinquent) <= 60
 
 
 def test_draft_onboarding_invoices(instance: seahaven.Instance) -> None:

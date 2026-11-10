@@ -40,7 +40,7 @@ from seahaven_stripe_world.dispatch.resource import (
     register,
 )
 from seahaven_stripe_world.dispatch.response import ApiResponse, Request
-from seahaven_stripe_world.resources import _lookup
+from seahaven_stripe_world.resources import _lookup, customers
 from seahaven_stripe_world.serialize.fields import OMIT, FieldMap, presence_sets, serializer_for
 from seahaven_stripe_world.stripe_errors import invalid_request
 
@@ -760,7 +760,13 @@ def mark_uncollectible(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
         raise invalid_request("This invoice has already been marked uncollectible.")
     if row["status"] != "open":
         raise invalid_request("You can only pass in open invoices. This invoice isn't open.")
-    return serialize(ctx, invoicing.mark_uncollectible_invoice(ctx, row["id"]))
+    invoicing.mark_uncollectible_invoice(ctx, row["id"])
+    # Only the API's mark resets it; dunning's and a pause's do not (spec3
+    # `customer.delinquent`: "marking it uncollectible via the API will set
+    # this field to false ... If an invoice becomes uncollectible by dunning,
+    # `delinquent` doesn't reset").
+    customers.set_delinquent(ctx, row["customer"], False)
+    return serialize(ctx, _re_read(ctx, row["id"]))
 
 
 def send(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:

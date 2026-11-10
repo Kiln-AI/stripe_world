@@ -398,7 +398,10 @@ def insert_charge(
         "x_seq": _seq.next_seq(ctx, "charges"),
         "created": created,
         "amount": amount,
-        "amount_captured": amount if captured else 0,
+        # A failed charge captured nothing (recorded, cassette 04:
+        # `amount_captured: 0` beside `status: failed`), whatever `captured`
+        # the caller passed for its `payment_method_details`.
+        "amount_captured": amount if captured and not failed else 0,
         "amount_refunded": 0,
         "billing_details": pm_row["billing_details"],
         "calculated_statement_descriptor": "Stripe",

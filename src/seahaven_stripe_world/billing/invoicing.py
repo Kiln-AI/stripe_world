@@ -28,7 +28,7 @@ import seahaven
 
 from seahaven_stripe_world import _ids, _json, _seq, _time
 from seahaven_stripe_world.billing._money import apportion, round_half_up
-from seahaven_stripe_world.resources import _lookup, charges, events, payment_intents
+from seahaven_stripe_world.resources import _lookup, charges, customers, events, payment_intents
 from seahaven_stripe_world.serialize.fields import instance_livemode
 from seahaven_stripe_world.stripe_errors import declined as declined_body
 
@@ -48,6 +48,7 @@ __all__ = [
     "finalize_invoice",
     "invoice_item_line",
     "iso_plus_hours",
+    "item_tax_specs",
     "mark_uncollectible_invoice",
     "next_payment_attempt_at",
     "pay_invoice",
@@ -228,6 +229,12 @@ class ItemLine:
     discountable: bool = True
     credited_invoice: str | None = None
     credited_line_ids: tuple[str, ...] = ()
+    # The line's own rates (the invoice item's or subscription item's
+    # `tax_rates`). When set they replace the invoice-level rates for this
+    # line (spec3 `invoiceitem.tax_rates`, 2026-08-26.dahlia: "When set, the
+    # `default_tax_rates` on the invoice do not apply to this invoice item";
+    # `subscription_item.tax_rates` likewise for the subscription's).
+    tax_rates: tuple[TaxRateSpec, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -293,9 +300,28 @@ def build_item_lines(
                 period_start=item["current_period_start"],
                 period_end=item["current_period_end"],
                 description=description,
+                tax_rates=item_tax_specs(ctx, item["tax_rates"]),
             )
         )
     return lines
+
+
+def item_tax_specs(ctx: seahaven.Ctx, raw: object) -> tuple[TaxRateSpec, ...]:
+    """An item row's stored `tax_rates` (a JSON id list) as specs. Read
+    tolerantly, as stored state is: an archived rate keeps taxing the items
+    that already carry it (`_lookup.require_row`, not the live variant)."""
+    ids = _load_list(raw) if isinstance(raw, str) else []
+    specs = []
+    for id_ in ids:
+        row = _lookup.require_row(ctx, "tax_rates", "tax rate", str(id_), param="tax_rates")
+        specs.append(
+            TaxRateSpec(
+                tax_rate_id=row["id"],
+                percentage=Fraction(row["percentage"]),
+                inclusive=bool(row["inclusive"]),
+            )
+        )
+    return tuple(specs)
 
 
 def _tax_entry(tax: TaxRateSpec, amount: int) -> int:
@@ -378,9 +404,10 @@ def compute_totals(
     taxes_by_rate: dict[str, dict[str, Any]] = {}
     exclusive_total = 0
     inclusive_total = 0
-    for _index, net in enumerate(tax_base):
+    for index, net in enumerate(tax_base):
         entries: list[dict[str, Any]] = []
-        for tax in tax_rates:
+        # A line's own rates override the invoice's (see `ItemLine.tax_rates`).
+        for tax in line_inputs[index].tax_rates or tax_rates:
             tax_amount = _tax_entry(tax, net)
             entry = {
                 "amount": tax_amount,
@@ -829,6 +856,7 @@ def invoice_item_line(ctx: seahaven.Ctx, item: Mapping[str, Any]) -> ItemLine:
         proration=bool(item["proration"]),
         credited_invoice=credited_invoice,
         credited_line_ids=credited_line_ids,
+        tax_rates=item_tax_specs(ctx, item["tax_rates"]),
     )
 
 
@@ -1212,13 +1240,20 @@ def pay_invoice(
     *,
     sub_row: Mapping[str, Any] | None = None,
     pm_row: Mapping[str, Any] | None = None,
+    automatic: bool = False,
 ) -> dict[str, Any]:
     """One collection attempt on an open invoice. The outcome dictionary
     carries `outcome` ∈ `paid | failed | requires_action | no_payment_method`
     and, on `failed`, the `error` envelope a caller may return or raise.
 
     A decline is an outcome, not an exception — the invoice's rows survive
-    with `attempt_count` advanced (the raise-loses rule)."""
+    with `attempt_count` advanced (the raise-loses rule).
+
+    `automatic` marks an attempt Stripe makes on its own schedule (a renewal,
+    a trial's end, an update's proration invoice), not one a request makes on
+    the caller's behalf (`/pay`, a subscription create's first invoice): its
+    decline sets `customer.delinquent` ("An automatic payment failure ... will
+    set this field to `true`", spec3 `customer.delinquent`)."""
 
     row = _lookup.require_row(ctx, "invoices", "invoice", invoice_id, param="invoice")
     if row["status"] != "open":
@@ -1275,6 +1310,8 @@ def pay_invoice(
         )
         _count_attempt(ctx, invoice_id, automatic=False)
         _schedule_next_attempt(ctx, invoice_id)
+        if automatic:
+            customers.set_delinquent(ctx, row["customer"], True)
         events.emit_event(ctx, type="charge.failed", obj=charges.serialize(ctx, charge))
         emit_invoice_event(ctx, "invoice.payment_failed", _re_read(ctx, invoice_id))
         error = declined_body(
@@ -1370,6 +1407,9 @@ def _roll_below_minimum(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> dict[str, 
         row["id"],
     )
     fresh = _re_read(ctx, row["id"])
+    # Settled is paid: "Paying an invoice ... will set this field to false"
+    # (spec3 `customer.delinquent`).
+    customers.set_delinquent(ctx, row["customer"], False)
     emit_invoice_event(ctx, "invoice.paid", fresh)
     from seahaven_stripe_world.billing import subscription_lifecycle
 
@@ -1422,6 +1462,10 @@ def _mark_paid(
             row["id"],
         )
     fresh = _re_read(ctx, row["id"])
+    # "Paying an invoice ... will set this field to false" -- any of the
+    # customer's invoices, by card, at $0 or out of band (spec3
+    # `customer.delinquent`).
+    customers.set_delinquent(ctx, row["customer"], False)
     if charge_id is not None:
         # A real collection attempt succeeded: the payment event pair
         # (billing_engine §1's creation rows). Charge-free and out-of-band
