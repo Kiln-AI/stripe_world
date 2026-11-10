@@ -42,7 +42,7 @@ from seahaven_stripe_world.dispatch.resource import ListFilter, ResourceSpec, re
 from seahaven_stripe_world.resources import _lookup, balance_transactions, charges, events
 from seahaven_stripe_world.serialize.fields import FieldMap, presence_sets, serializer_for
 from seahaven_stripe_world.spec import spec_document
-from seahaven_stripe_world.stripe_errors import invalid_request
+from seahaven_stripe_world.stripe_errors import invalid_request, resource_missing
 
 if TYPE_CHECKING:
     from seahaven_stripe_world.dispatch.response import Request
@@ -96,11 +96,7 @@ _DEFAULT_CARD_DETAILS: dict[str, object] = {
 }
 
 #: The evidence object's text fields, read from the committed spec so the
-#: ParamSpec and `dispute_evidence` cannot drift. The nine file-holding
-#: fields (`*_documentation`, `customer_communication`, …) and
-#: `enhanced_evidence` are cut: this world has no file storage, and a string
-#: sent where Stripe wants a file id is the recorded 400 — answering
-#: `parameter_unknown` is the declared scope cut.
+#: ParamSpec and `dispute_evidence` cannot drift.
 EVIDENCE_TEXT_FIELDS: tuple[str, ...] = tuple(
     sorted(
         name
@@ -111,11 +107,117 @@ EVIDENCE_TEXT_FIELDS: tuple[str, ...] = tuple(
     )
 )
 
+#: The nine file-holding fields (`receipt`, `*_documentation`, …): the ones the response
+#: schema types as a string-or-`file` expandable (D-025, Q-73). They are accepted, and any id
+#: answers "No such file upload": no file can exist here — the fixtures hold none and the
+#: real MCP has no `PostFiles` — so the refusal is the one a real account answers for an id
+#: it does not hold (wording UNVERIFIED). `""` leaves the field null.
+EVIDENCE_FILE_FIELDS: tuple[str, ...] = tuple(
+    sorted(
+        name
+        for name, prop in spec_document()["components"]["schemas"]["dispute_evidence"][
+            "properties"
+        ].items()
+        if "anyOf" in prop
+    )
+)
+
+
+def _request_param(name: str, schema: Mapping[str, Any]) -> Param:
+    """A spec3 request-body schema as a `Param` (the shapes `enhanced_evidence` uses: objects,
+    arrays of objects, booleans, enums and the string-or-`""` clear)."""
+    options = schema.get("anyOf")
+    if options:
+        clearable = any(option.get("enum") == [""] for option in options)
+        main = next(option for option in options if option.get("enum") != [""])
+        param = _request_param(name, main)
+        if clearable:
+            return Param(
+                name=param.name,
+                kind=param.kind,
+                choices=param.choices,
+                max_length=param.max_length,
+                shape=param.shape,
+                item=param.item,
+                unset_with_empty_string=True,
+            )
+        return param
+    kind = schema.get("type")
+    if kind == "object":
+        return Param(
+            name=name,
+            kind="object",
+            shape=tuple(
+                _request_param(key, value) for key, value in schema.get("properties", {}).items()
+            ),
+        )
+    if kind == "array":
+        return Param(name=name, kind="array", item=_request_param("", schema["items"]))
+    if kind == "boolean":
+        return Param(name=name, kind="boolean")
+    if kind == "string" and schema.get("enum"):
+        return Param(name=name, kind="literal", choices=tuple(schema["enum"]))
+    if kind == "string":
+        return Param(name=name, kind="string", max_length=schema.get("maxLength", 5_000))
+    raise seahaven.WorldBug(f"unhandled request schema for {name!r}: {kind!r}")
+
+
+_EVIDENCE_REQUEST = spec_document()["paths"]["/v1/disputes/{dispute}"]["post"]["requestBody"][
+    "content"
+]["application/x-www-form-urlencoded"]["schema"]["properties"]["evidence"]["properties"]
+
 _EVIDENCE_SHAPE = Param(
     name="evidence",
     kind="object",
-    shape=tuple(Param(name=name, kind="string", max_length=5_000) for name in EVIDENCE_TEXT_FIELDS),
+    shape=(
+        *(Param(name=name, kind="string", max_length=5_000) for name in EVIDENCE_TEXT_FIELDS),
+        *(
+            Param(name=name, kind="string", max_length=5_000, unset_with_empty_string=True)
+            for name in EVIDENCE_FILE_FIELDS
+        ),
+        # Q-73: Visa CE 3.0 and the network compliance acknowledgements, generated from spec3
+        # so the accepted shape is the documented one; stored and answered in the response
+        # schema's shape (`_canonical_enhanced`).
+        _request_param("enhanced_evidence", _EVIDENCE_REQUEST["enhanced_evidence"]),
+    ),
 )
+
+
+def _canonical_enhanced(value: Mapping[str, Any], schema_name: str) -> dict[str, Any]:
+    """Submitted enhanced evidence in the response schema's shape: every nullable field
+    present (null when not sent), nested objects and arrays canonicalised alike, and keys
+    neither sent nor nullable left out (the fresh dispute's recorded `enhanced_evidence: {}`)."""
+    schema = spec_document()["components"]["schemas"][schema_name]
+    out: dict[str, Any] = {}
+    for key, prop in schema.get("properties", {}).items():
+        ref = prop.get("$ref") or next(
+            (option["$ref"] for option in prop.get("anyOf", []) if "$ref" in option), None
+        )
+        item_ref = prop.get("items", {}).get("$ref") if prop.get("type") == "array" else None
+        if key in value and value[key] is not None:
+            sent = value[key]
+            if ref and isinstance(sent, dict):
+                out[key] = _canonical_enhanced(sent, ref.split("/")[-1])
+            elif item_ref and isinstance(sent, list):
+                out[key] = [_canonical_enhanced(entry, item_ref.split("/")[-1]) for entry in sent]
+            else:
+                out[key] = sent
+        elif prop.get("nullable"):
+            out[key] = None
+        elif key in schema.get("required", ()) and prop.get("type") == "array":
+            out[key] = []
+    return out
+
+
+def _merge_enhanced(current: object, sent: Mapping[str, Any] | None) -> dict[str, Any]:
+    """`enhanced_evidence` merged one level deep: each sent program replaces its stored one;
+    `""` (bound as None) clears them all."""
+    if sent is None:
+        return {}
+    merged = dict(current) if isinstance(current, dict) else {}
+    merged.update(_canonical_enhanced(sent, "dispute_enhanced_evidence"))
+    return merged
+
 
 #: `uncategorized_text`'s magic strings (magic-card-table §4, quoted verbatim
 #: from docs.stripe.com/testing) and what each settles to.
@@ -415,6 +517,17 @@ def _apply_update(ctx: seahaven.Ctx, req: Request, row: Mapping[str, Any]) -> di
     # means-false default never changed anything — and inventing a
     # `submit: false` branch would be speculating past the recordings.
     if isinstance(submitted, dict):
+        submitted = dict(submitted)
+        for name in EVIDENCE_FILE_FIELDS:
+            file_id = submitted.get(name)
+            if file_id is not None:
+                raise resource_missing(
+                    "file upload", file_id, param=f"evidence[{name}]", status=400
+                )
+        if "enhanced_evidence" in submitted:
+            submitted["enhanced_evidence"] = _merge_enhanced(
+                evidence.get("enhanced_evidence"), submitted["enhanced_evidence"]
+            )
         evidence.update(submitted)
     details = _evidence_details(row)
     details["submission_count"] = int(details.get("submission_count", 0)) + (

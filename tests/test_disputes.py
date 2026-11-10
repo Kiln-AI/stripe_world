@@ -307,19 +307,73 @@ def test_dispute_metadata_updates_and_merges(instance: seahaven.Instance) -> Non
     assert body["metadata"] == {"a": "1", "b": "2"}
 
 
-def test_the_file_holding_evidence_fields_are_cut(instance: seahaven.Instance) -> None:
+def test_q73_a_file_evidence_field_answers_no_such_file(instance: seahaven.Instance) -> None:
+    """D-025 Q-73: the nine file fields are accepted parameters; no file can exist here (no
+    fixture file, and the real MCP lacks `PostFiles`), so any id is the missing-file 400."""
     _, dp = dispute(instance)
     with pytest.raises(StripeToolError) as exc_info:
         call(
             instance,
             "POST",
             f"/v1/disputes/{dp['id']}",
-            {"evidence": {"customer_communication": "some emails"}},
+            {"evidence": {"receipt": "file_1Nope", "uncategorized_text": "see receipt"}},
         )
     assert exc_info.value.status == 400
-    assert exc_info.value.stripe_body["error"]["message"] == (
-        "Received unknown parameter: evidence[customer_communication]"
+    error = exc_info.value.stripe_body["error"]
+    assert error["message"] == "No such file upload: 'file_1Nope'"
+    assert error["param"] == "evidence[receipt]"
+    assert error["code"] == "resource_missing"
+    # The refusal wrote nothing: the dispute is still awaiting a response.
+    assert call(instance, "GET", f"/v1/disputes/{dp['id']}")["status"] == dp["status"]
+    # The empty string leaves a file field null, beside text evidence.
+    body = call(
+        instance,
+        "POST",
+        f"/v1/disputes/{dp['id']}",
+        {"evidence": {"customer_communication": "", "uncategorized_text": "emails attached"}},
     )
+    assert body["evidence"]["customer_communication"] is None
+    assert body["evidence"]["uncategorized_text"] == "emails attached"
+
+
+def test_q73_enhanced_evidence_is_stored_in_the_response_shape(
+    instance: seahaven.Instance,
+) -> None:
+    _, dp = dispute(instance)
+    body = call(
+        instance,
+        "POST",
+        f"/v1/disputes/{dp['id']}",
+        {
+            "evidence": {
+                "enhanced_evidence": {
+                    "visa_compelling_evidence_3": {
+                        "disputed_transaction": {
+                            "customer_email_address": "a@example.test",
+                            "merchandise_or_services": "services",
+                        }
+                    },
+                    "visa_compliance": {"fee_acknowledged": True},
+                }
+            }
+        },
+    )
+    enhanced = body["evidence"]["enhanced_evidence"]
+    assert enhanced["visa_compliance"] == {"fee_acknowledged": True}
+    ce3 = enhanced["visa_compelling_evidence_3"]
+    assert ce3["prior_undisputed_transactions"] == []
+    assert ce3["disputed_transaction"]["customer_email_address"] == "a@example.test"
+    assert ce3["disputed_transaction"]["merchandise_or_services"] == "services"
+    assert ce3["disputed_transaction"]["customer_purchase_ip"] is None
+    assert ce3["disputed_transaction"]["shipping_address"] is None
+    # An unknown key inside it is still Stripe's unknown-parameter refusal.
+    with pytest.raises(StripeToolError, match=r"enhanced_evidence\]\[nope\]"):
+        call(
+            instance,
+            "POST",
+            f"/v1/disputes/{dp['id']}",
+            {"evidence": {"enhanced_evidence": {"nope": {}}}},
+        )
 
 
 # --- the reads --------------------------------------------------------------------------
