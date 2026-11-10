@@ -190,19 +190,72 @@ class TestBucketB:
                 livemode=True,
             )
 
-    def test_unwired_catalogued_op_refuses_cleanly(self, instance: seahaven.Instance) -> None:
-        """PostInvoicesCreatePreview is catalogued but its route is an unwired placeholder: it
-        answers the standard bucket-B refusal (a 403 tool error), not an internal WorldBug."""
+    def test_unwired_catalogued_op_refuses_cleanly(
+        self, instance: seahaven.Instance, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A catalogued op whose route is an unwired placeholder answers the standard
+        bucket-B refusal (a 403 tool error), not an internal WorldBug. D-025 wired the last
+        such op (PostInvoicesCreatePreview), so an unwired one is catalogued for the test."""
+        from seahaven_stripe_world.spec import catalogue
+
+        op = "PostInvoicesInvoiceAttachPayment"
+        monkeypatch.setattr(catalogue, "ABSENT", catalogue.ABSENT - {op})
+        monkeypatch.setattr(catalogue, "CATALOGUED", catalogue.CATALOGUED | {op})
         with pytest.raises(StripeToolError, match="Stripe API error:") as exc_info:
             instance.call(
                 "stripe_api_write",
-                stripe_api_operation_id="PostInvoicesCreatePreview",
-                parameters={"customer": "cus_123"},
+                stripe_api_operation_id=op,
+                parameters={"invoice": "in_123"},
                 stripe_context=ACCOUNT_ID,
                 livemode=True,
             )
         assert exc_info.value.details["status"] == 403
         assert "stripe_api_details" in exc_info.value.message
+
+    @pytest.mark.parametrize(
+        ("tool", "op", "parameters"),
+        [
+            ("stripe_api_write", "PostInvoicesCreatePreview", {"customer": "cus_123"}),
+            ("stripe_api_read", "GetInvoicePayments", {}),
+            ("stripe_api_read", "GetPaymentLinks", {}),
+            ("stripe_api_read", "GetPaymentLinksPaymentLink", {"payment_link": "plink_123"}),
+            (
+                "stripe_api_read",
+                "GetPaymentLinksPaymentLinkLineItems",
+                {"payment_link": "plink_123"},
+            ),
+            ("stripe_api_write", "PostPaymentLinks", {}),
+            ("stripe_api_write", "PostPaymentLinksPaymentLink", {"payment_link": "plink_123"}),
+        ],
+    )
+    def test_d025_ops_are_routed_not_refused(
+        self, instance: seahaven.Instance, tool: str, op: str, parameters: dict
+    ) -> None:
+        """D-025 moved these catalogued ops from bucket B to routed: whatever they answer,
+        it is not the permission refusal (a missing object is a 400/404, a list is a list)."""
+        try:
+            instance.call(
+                tool,
+                stripe_api_operation_id=op,
+                parameters=parameters,
+                stripe_context=ACCOUNT_ID,
+                livemode=True,
+            )
+        except StripeToolError as error:
+            assert error.details["status"] != 403, error.message
+            assert "permissions" not in error.message
+
+    def test_invoice_payment_retrieve_stays_absent(self, instance: seahaven.Instance) -> None:
+        """D-009: the invoice-payment retrieve is absent on the real MCP, so it is not
+        routed and answers bucket A."""
+        with pytest.raises(UnknownOperation):
+            instance.call(
+                "stripe_api_read",
+                stripe_api_operation_id="GetInvoicePaymentsInvoicePayment",
+                parameters={"invoice_payment": "inpay_123"},
+                stripe_context=ACCOUNT_ID,
+                livemode=True,
+            )
 
 
 # --- stripe_analytics: always a Sigma B1 refusal ---

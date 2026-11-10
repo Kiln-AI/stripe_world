@@ -1,4 +1,4 @@
-"""The routing table: the 155-operation scope of this world. Data, not code.
+"""The routing table: the 161-operation scope of this world. Data, not code.
 
 Every entry's `(method, pattern)` matches the pinned spec3.json verbatim,
 placeholder names included, and the spec pipeline validates that on every
@@ -37,9 +37,12 @@ from seahaven_stripe_world.resources import (
     customers,
     disputes,
     events,
+    invoice_payments,
+    invoice_preview,
     invoiceitems,
     invoices,
     payment_intents,
+    payment_links,
     payment_methods,
     payouts,
     prices,
@@ -666,14 +669,25 @@ ALL: Final[tuple[Route, ...]] = (
         params=invoiceitems.ITEM_DELETE,
         handler=invoiceitems.delete,
     ),
+    # invoice_payments — derived at read time from the invoice and its stored charge
+    # (QUIRKS Q-04f, D-025). The retrieve is absent on the real MCP, so it is cut (D-009).
+    Route(
+        method="GET",
+        pattern="/v1/invoice_payments",
+        op_id="GetInvoicePayments",
+        response_object="invoice_payment",
+        envelope="list",
+        params=invoice_payments.INVOICE_PAYMENT_LIST,
+        handler=invoice_payments.list_payments,
+    ),
     # invoices — the status machine's transitions and the draft-editing
     # line endpoints are hand-written; list/retrieve are engine-served and
     # the lines sub-list pages the frozen JSON. The 404 `param` spelling is
     # per-endpoint (recorded, cassette 13): the GET/DELETE//send//add_lines
     # family names `invoice`, the POST sub-actions name `id` — each
     # handler's own lookup carries its spelling.
-    # `create_preview` and `attach_payment` stay unwired (Phase 13's
-    # declared scope cuts).
+    # `attach_payment` stays unwired (Phase 13's declared scope cut, and absent on the
+    # real MCP); `create_preview` is wired below (D-025).
     Route(
         method="GET",
         pattern="/v1/invoices",
@@ -693,7 +707,16 @@ ALL: Final[tuple[Route, ...]] = (
         params=invoices.INVOICE_CREATE,
         handler=invoices.create,
     ),
-    Route(method="POST", pattern="/v1/invoices/create_preview", op_id="PostInvoicesCreatePreview"),
+    # The dry run (QUIRKS Q-08, D-025): the real engine inside a rolled-back savepoint.
+    Route(
+        method="POST",
+        pattern="/v1/invoices/create_preview",
+        op_id="PostInvoicesCreatePreview",
+        response_object="invoice",
+        envelope="object",
+        params=invoice_preview.INVOICE_CREATE_PREVIEW,
+        handler=invoice_preview.create_preview,
+    ),
     Route(
         method="GET",
         pattern="/v1/invoices/search",
@@ -823,6 +846,58 @@ ALL: Final[tuple[Route, ...]] = (
         envelope="object",
         params=invoices.INVOICE_VOID,
         handler=invoices.void,
+    ),
+    # payment_links — the five operations the real MCP catalogues (QUIRKS Q-04a, D-025).
+    # Create and update write the link and its line items together (hand-written); list,
+    # retrieve and the scoped line-items list are engine-served.
+    Route(
+        method="GET",
+        pattern="/v1/payment_links",
+        op_id="GetPaymentLinks",
+        response_object="payment_link",
+        envelope="list",
+        params=payment_links.PAYMENT_LINK_LIST,
+        resource=payment_links.SPEC,
+        action="list",
+    ),
+    Route(
+        method="POST",
+        pattern="/v1/payment_links",
+        op_id="PostPaymentLinks",
+        response_object="payment_link",
+        envelope="object",
+        params=payment_links.PAYMENT_LINK_CREATE,
+        handler=payment_links.create,
+    ),
+    Route(
+        method="GET",
+        pattern="/v1/payment_links/{payment_link}",
+        op_id="GetPaymentLinksPaymentLink",
+        response_object="payment_link",
+        envelope="object",
+        params=payment_links.PAYMENT_LINK_RETRIEVE,
+        resource=payment_links.SPEC,
+        action="retrieve",
+    ),
+    Route(
+        method="POST",
+        pattern="/v1/payment_links/{payment_link}",
+        op_id="PostPaymentLinksPaymentLink",
+        response_object="payment_link",
+        envelope="object",
+        params=payment_links.PAYMENT_LINK_UPDATE,
+        handler=payment_links.update,
+    ),
+    Route(
+        method="GET",
+        pattern="/v1/payment_links/{payment_link}/line_items",
+        op_id="GetPaymentLinksPaymentLinkLineItems",
+        response_object="item",
+        envelope="list",
+        params=payment_links.PAYMENT_LINK_LINE_ITEMS,
+        resource=payment_links.LINE_ITEM_SPEC,
+        action="list",
+        scope=payment_links.LINE_ITEMS_SCOPE,
     ),
     # payment_intents — create, confirm, capture and cancel are the state
     # machine (hand-written); list, retrieve and update are engine-served.

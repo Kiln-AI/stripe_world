@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 import seahaven
 
-from seahaven_stripe_world import _json, _time
+from seahaven_stripe_world import _ids, _json, _time
 from seahaven_stripe_world.dispatch.params import Param, ParamSpec
 from seahaven_stripe_world.dispatch.resource import (
     ListFilter,
@@ -166,7 +166,7 @@ def _canonical_restrictions(restrictions: dict[str, Any] | None) -> dict[str, An
 
 
 def _mint_code(ctx: seahaven.Ctx) -> str:
-    return "".join(ctx.ids.random.choice(_CODE_ALPHABET) for _ in range(8))
+    return "".join(_ids.stream(ctx).choice(_CODE_ALPHABET) for _ in range(8))
 
 
 def _before_create(ctx: seahaven.Ctx, req: Request, cols: dict[str, Any]) -> dict[str, Any]:

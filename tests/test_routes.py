@@ -1,4 +1,4 @@
-"""The routing table's invariants: the 155 count is the scope tripwire, and the
+"""The routing table's invariants: the 161 count is the scope tripwire, and the
 table is the single source of which operations exist anywhere in this world
 (architecture.md §3.1).
 """
@@ -21,9 +21,10 @@ def route_keys(table: tuple[routes.Route, ...]) -> set[tuple[str, str]]:
     return {(route.method, route.pattern) for route in table}
 
 
-def test_route_count_is_155() -> None:
-    """The scope-drift tripwire: 155 after search landed (§3.3)."""
-    assert len(routes.ALL) == 155
+def test_route_count_is_161() -> None:
+    """The scope-drift tripwire: 155 after search landed (§3.3), 161 after D-025 routed
+    the five Payment Links operations and the invoice payments list."""
+    assert len(routes.ALL) == 161
 
 
 def test_method_pattern_pairs_are_unique() -> None:
@@ -99,6 +100,9 @@ def test_cut_operations_are_absent() -> None:
         assert ("GET", f"/v1/customers/{{customer}}/{sub}") not in keys
     assert ("GET", "/v1/customers/{customer}/funding_instructions") not in keys
     assert ("GET", "/v1/products/{product}/features") not in keys
+    # Absent on the real MCP (D-009): only the list of invoice payments is routed.
+    assert ("GET", "/v1/invoice_payments/{invoice_payment}") not in keys
+    assert ("GET", "/v1/invoice_payments") in keys
 
 
 @pytest.mark.skipif(

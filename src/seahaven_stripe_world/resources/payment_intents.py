@@ -701,7 +701,7 @@ def _confirm(
 
 def _mint_client_secret(ctx: seahaven.Ctx, id_: str) -> str:
     alphabet = string.ascii_letters + string.digits
-    suffix = "".join(ctx.ids.random.choice(alphabet) for _ in range(25))
+    suffix = "".join(_ids.stream(ctx).choice(alphabet) for _ in range(25))
     return f"{id_}_secret_{suffix}"
 
 

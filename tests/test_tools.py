@@ -138,8 +138,9 @@ def test_the_wired_surface_is_small_and_named() -> None:
     subscriptions phase's eleven (six subscriptions including `/resume`,
     five subscription_items), the subscription-schedules phase's six
     (two generated reads, four hand-written state transitions), the
-    invoices phase's twenty (fifteen invoices -- `create_preview` and
-    `attach_payment` stay unwired -- plus five invoiceitems), the
+    invoices phase's twenty (fifteen invoices -- `attach_payment` stays
+    unwired -- plus five invoiceitems), D-025's seven (the invoice preview,
+    the invoice payments list, five payment_links), the
     credit-notes-and-customer-balance phase's twelve (eight credit_notes,
     four customer_balance_transactions), and the events phase's two
     (list and retrieve). The rest are routed data awaiting their resource
@@ -200,8 +201,10 @@ def test_the_wired_surface_is_small_and_named() -> None:
         "GetInvoiceitemsInvoiceitem",
         "PostInvoiceitemsInvoiceitem",
         "DeleteInvoiceitemsInvoiceitem",
+        "GetInvoicePayments",
         "GetInvoices",
         "PostInvoices",
+        "PostInvoicesCreatePreview",
         "GetInvoicesSearch",
         "GetInvoicesInvoice",
         "PostInvoicesInvoice",
@@ -216,6 +219,11 @@ def test_the_wired_surface_is_small_and_named() -> None:
         "PostInvoicesInvoiceSend",
         "PostInvoicesInvoiceUpdateLines",
         "PostInvoicesInvoiceVoid",
+        "GetPaymentLinks",
+        "PostPaymentLinks",
+        "GetPaymentLinksPaymentLink",
+        "PostPaymentLinksPaymentLink",
+        "GetPaymentLinksPaymentLinkLineItems",
         "GetPaymentIntents",
         "PostPaymentIntents",
         "GetPaymentIntentsSearch",

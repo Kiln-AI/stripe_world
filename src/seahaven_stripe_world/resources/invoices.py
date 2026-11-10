@@ -19,11 +19,12 @@ precedent); `webhooks_delivered_at` mirrors `created`; `payments` and
 `account_country`/`account_name` come from the instance's static account
 config (`startup`-family state, defaulting like the ledger's constants).
 
-Scope cuts, declared in `allowed_differences.py`: `create_preview` and
-`attach_payment` stay unrouted; the Connect/shipping/rendering/custom-field
-create/update parameters, `/pay`'s `mandate`/`off_session`/`source`/
-`payment_method` family, and `invoice_payment.paid` (no invoice_payment
-object exists) are cut.
+Scope cuts, declared in `allowed_differences.py`: `attach_payment` stays
+unrouted (`create_preview` is routed since D-025, in `invoice_preview.py`); the
+Connect/shipping/rendering/custom-field create/update parameters, `/pay`'s
+`mandate`/`off_session`/`source`/`payment_method` family, and
+`invoice_payment.paid` (invoice payments are derived at read time,
+`invoice_payments.py`, never stored) are cut.
 """
 
 from collections.abc import Mapping

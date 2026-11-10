@@ -82,7 +82,7 @@ def test_format_a_subscription_item_id_is_14_chars(minting: seahaven.World) -> N
 
 def test_format_a_prefixes_correct() -> None:
     """The three Format A prefixes are exactly the measured set."""
-    assert {"cus_", "prod_", "si_"} == FORMAT_A_PREFIXES
+    assert {"cus_", "prod_", "si_", "li_"} == FORMAT_A_PREFIXES
 
 
 # -- Format B tests (structured suffix) --------------------------------------

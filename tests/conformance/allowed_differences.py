@@ -2040,12 +2040,15 @@ STRUCTURAL_DIFFERENCES: list[str] = [
     "`unchanged` to the stored anchor — where the cassette parks null. The "
     "predicated `**.pending_update.billing_cycle_anchor` entry carries the "
     "pair the replay diff sees.",
-    "`/v1/invoices/create_preview` and `/v1/invoices/{id}/attach_payment` "
-    "stay unwired (Phase 13's declared scope cuts): the preview surface is a "
-    "never-stored sub-API of its own (and `billing_reason: upcoming` is "
-    "never stored, as ever), and attach_payment was not recorded this "
-    "round. Dispatching either is an honest WorldBug naming the op_id, the "
-    "same mid-build honesty every unwired route answers with.",
+    "`/v1/invoices/{id}/attach_payment` stays unwired (Phase 13's declared "
+    "scope cut, and absent on the real MCP): attach_payment was not recorded "
+    "this round. Dispatching it is an honest WorldBug naming the op_id, the "
+    "same mid-build honesty every unwired route answers with. "
+    "`/v1/invoices/create_preview` is wired since D-025: a dry run of the "
+    "billing engine inside a rolled-back savepoint (`billing_reason: "
+    "upcoming` is answered, never stored); no preview is recorded, so its "
+    "shape is spec3's and its `il_tmp_` line ids and `invoice_upcoming_none` "
+    "wording are unprobed.",
     "The invoiceitem create surface prices an item by `amount` or a "
     "whole-unit `unit_amount_decimal` (with `currency`), `pricing.price` or "
     "`price_data`, and takes `subscription` (D-025); `discounts`, "
@@ -2058,8 +2061,9 @@ STRUCTURAL_DIFFERENCES: list[str] = [
     "`mandate`/`off_session`/`source`/`payment_method` — this world's pay "
     "resolves the recorded default-method chain (subscription default, "
     "then the customer's `invoice_settings`).",
-    "`invoice_payment.paid` is not emitted: the `invoice_payment` object is "
-    "out of scope (no payments sub-resource exists here), and the pair "
+    "`invoice_payment.paid` is not emitted: `invoice_payment` objects are "
+    "derived at read time by `GET /v1/invoice_payments` (D-025), never "
+    "stored, so nothing changes state to emit them; the pair "
     "`invoice.payment_succeeded` + `invoice.paid` carries the payment the "
     "machine table names. `invoiceitem.updated` is not emitted either — "
     "it is absent from the closed 266-entry event set, so Stripe's own "

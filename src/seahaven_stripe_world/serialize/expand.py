@@ -96,6 +96,9 @@ class InlineList:
     child_object: str  # the child's API object name, e.g. "refund"
     scope_column: str  # the child column holding the parent id, e.g. "charge"
     url_template: str  # "{id}" stands for the parent's id
+    # Oldest-first rather than newest-first: a payment link's `line_items` read in the
+    # order its create named them, as the routed line-items list does (D-025).
+    ascending: bool = False
 
 
 #: `(object, field) -> InlineList`, filled by the child resource's module at
@@ -431,7 +434,7 @@ def _inflate_inline_list(
         placeholders = ", ".join("?" for _ in chunk)
         rows = ctx.db.rows(
             f"SELECT * FROM {spec.table} WHERE {inline.scope_column} IN ({placeholders}) "
-            "ORDER BY x_seq DESC",
+            f"ORDER BY x_seq {'ASC' if inline.ascending else 'DESC'}",
             *chunk,
         )
         for row in rows:

@@ -56,14 +56,14 @@ EVENT_TYPES_TXT = (
 )
 
 API_VERSION = "2026-08-26.dahlia"
-ROUTE_COUNT = 155
+ROUTE_COUNT = 161
 # Regression guards against a spec bump silently reintroducing the closure
 # inflation (components/discovery.md §3): crossing either forces a human
 # decision rather than a quiet multi-hundred-schema regrowth.
 SIZE_BUDGET_BYTES = 2_500_000
 SCHEMA_BUDGET = 500
 
-# The 22 resource-root prefixes of the routed surface (functional spec §3.1).
+# The 24 resource-root prefixes of the routed surface (functional spec §3.1, plus D-025's two).
 ROOTS = (
     "/v1/customers",
     "/v1/payment_methods",
@@ -87,6 +87,10 @@ ROOTS = (
     "/v1/credit_notes",
     "/v1/subscription_schedules",
     "/v1/events",
+    # D-025: Payment Links (all five operations, every one catalogued by the real MCP) and
+    # the invoice payments list (its retrieve is absent on the real MCP: cut below, D-009).
+    "/v1/payment_links",
+    "/v1/invoice_payments",
 )
 
 # The customer sub-resource families cut outright (functional spec §3.2). The
@@ -141,9 +145,8 @@ STOPLIST_NAMES = frozenset(
         # Radar.
         "review",
         "radar_radar_options",
-        # Checkout Sessions / Payment Links.
+        # Checkout Sessions (Payment Links are routed since D-025).
         "checkout.session",
-        "payment_link",
         # Legacy Sources/Cards/BankAccounts (`card` here is the legacy
         # top-level schema; payment_method_card is kept).
         "source",
@@ -517,11 +520,11 @@ class GenerationError(Exception):
 def derive_operations(
     full_spec: dict[str, Any], *, expected_count: int = ROUTE_COUNT
 ) -> tuple[Route, ...]:
-    """The 155 routed operations, mechanically: the 22 resource-root prefixes
-    minus the 32 cuts (components/dispatcher.md §1.3), plus the 7 search
-    endpoints (Phase 22). The count is asserted (`expected_count` exists so a
-    synthetic spec can exercise the cut rules), so a spec bump that moves it
-    fails generation instead of drifting scope."""
+    """The 161 routed operations, mechanically: the 24 resource-root prefixes
+    minus the 33 cuts (components/dispatcher.md §1.3, plus the absent invoice-payment
+    retrieve), plus the 7 search endpoints (Phase 22). The count is asserted
+    (`expected_count` exists so a synthetic spec can exercise the cut rules), so a spec
+    bump that moves it fails generation instead of drifting scope."""
     routes: list[Route] = []
     for path, path_item in full_spec["paths"].items():
         if "/".join(path.split("/")[:3]) not in ROOTS:
@@ -533,6 +536,10 @@ def derive_operations(
             if path.startswith("/v1/balance/history"):
                 continue
             if segments[1] == "products" and "features" in segments:
+                continue
+            if path == "/v1/invoice_payments/{invoice_payment}":
+                # Absent on the real MCP (`mcp_catalogue.jsonl`): D-009 routes nothing the
+                # real MCP lacks, and only the list is catalogued.
                 continue
             if (
                 len(segments) >= 4

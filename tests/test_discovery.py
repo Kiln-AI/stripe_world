@@ -317,3 +317,49 @@ def test_keywords_match_live_mcp(op_id: str, expected_keywords: list[str]) -> No
     """Keyword lists (including order) match the real Stripe MCP server."""
     doc = index.BY_OP_ID[op_id].document
     assert doc["keywords"] == expected_keywords
+
+
+D025_OPS = (
+    "PostInvoicesCreatePreview",
+    "GetInvoicePayments",
+    "GetPaymentLinks",
+    "PostPaymentLinks",
+    "GetPaymentLinksPaymentLink",
+    "PostPaymentLinksPaymentLink",
+    "GetPaymentLinksPaymentLinkLineItems",
+)
+
+
+@pytest.mark.parametrize("op_id", D025_OPS)
+def test_d025_routed_ops_are_discoverable_as_routed(
+    instance: seahaven.Instance, op_id: str
+) -> None:
+    """The ops D-025 routed are catalogued, wired, and documented by discovery at the
+    route's own method and (normalised) path — the same document any routed op gets."""
+    from seahaven_stripe_world.dispatch.router import ROUTER
+
+    route = ROUTER.resolve_op_id(op_id)
+    assert route is not None and route.params is not None
+    assert op_id in CATALOGUED
+    doc = api_details(instance, op_id)
+    assert doc["id"] == op_id
+    assert doc["method"] == route.method
+    assert doc["path"].replace("{id}", "") == "/".join(
+        "" if segment.startswith("{") else segment for segment in route.pattern.split("/")
+    )
+
+
+@pytest.mark.parametrize(
+    ("intent", "resource", "op_id"),
+    [
+        ("create", "payment link", "PostPaymentLinks"),
+        ("list", "payment links", "GetPaymentLinks"),
+        ("list", "invoice payments", "GetInvoicePayments"),
+        ("preview", "upcoming invoice", "PostInvoicesCreatePreview"),
+    ],
+)
+def test_d025_ops_are_found_by_search(
+    instance: seahaven.Instance, intent: str, resource: str, op_id: str
+) -> None:
+    hits = [hit["id"] for hit in api_search(instance, intent, resource, limit=10)["data"]]
+    assert op_id in hits

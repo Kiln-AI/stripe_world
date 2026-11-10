@@ -16,7 +16,12 @@ Two measured formats (id-shapes.md, probed 2026-09-22):
                R  8 random chars from [A-Za-z0-9]
 """
 
+import hashlib
 import string
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Protocol
 
 import seahaven
 
@@ -27,7 +32,12 @@ __all__ = [
     "ID_ALPHABET",
     "STRIPE_ID_PREFIXES",
     "STUB_ID_PREFIXES",
+    "Chooser",
     "coupon_id",
+    "derived_id",
+    "derived_token",
+    "private_stream",
+    "stream",
     "stripe_id",
 ]
 
@@ -40,7 +50,9 @@ _BASE62 = string.digits + string.ascii_uppercase + string.ascii_lowercase
 
 #: Prefixes whose ids use Format A (14 random chars). Measured from real Stripe
 #: sandbox (id-shapes.md): `cus_`, `prod_`, `si_` all have 14-char suffixes.
-FORMAT_A_PREFIXES: frozenset[str] = frozenset({"cus_", "prod_", "si_"})
+FORMAT_A_PREFIXES: frozenset[str] = frozenset({"cus_", "prod_", "si_", "li_"})
+# `li_` (a Payment Link's `item`) is not measured here: Stripe's own docs example of the
+# line-items list shows `li_NpsHNiHSaDeU0X`, a 14-character suffix (D-025).
 
 _FORMAT_A_SUFFIX_LEN = 14
 _FORMAT_B_SUFFIX_LEN = 24
@@ -81,6 +93,9 @@ STRIPE_ID_PREFIXES: dict[str, str] = {
     "credit_note_line_item": "cnli_",
     "discount": "di_",
     "event": "evt_",
+    # Payment Links (D-025): the link and its `item` line objects.
+    "payment_link": "plink_",
+    "item": "li_",
 }
 
 #: Prefixes for ids this world synthesises but never resolves — stub references
@@ -106,6 +121,68 @@ _KNOWN_PREFIXES = (
     | STUB_ID_PREFIXES
     | {REQUEST_ID_PREFIX}
 )
+
+
+class Chooser(Protocol):
+    """What an id draw needs from a stream: `ctx.ids.random` or a dry run's private one."""
+
+    def choice(self, seq: Sequence[str], /) -> str: ...
+
+
+class _DerivedStream:
+    """A private stream that is a pure function of its seed material: draw `n` is a byte of
+    sha256(material, block) — no `random` module, nothing that touches `ctx.ids`."""
+
+    def __init__(self, material: str) -> None:
+        self._material = material.encode()
+        self._block = 0
+        self._buffer = b""
+
+    def choice(self, seq: Sequence[str], /) -> str:
+        if not self._buffer:
+            self._buffer = hashlib.sha256(self._material + self._block.to_bytes(8, "big")).digest()
+            self._block += 1
+        byte, self._buffer = self._buffer[0], self._buffer[1:]
+        return seq[byte % len(seq)]
+
+
+#: The stream a dry run draws from instead of `ctx.ids.random` (`private_stream`): set only
+#: while an invoice preview runs the billing engine inside a savepoint it rolls back.
+_PRIVATE: ContextVar[_DerivedStream | None] = ContextVar(
+    "stripe_world_private_stream", default=None
+)
+
+
+def stream(ctx: seahaven.Ctx) -> Chooser:
+    """The stream every id and token in this world draws from: the instance's seeded
+    `ctx.ids.random`, or the private stream a dry run installed (`private_stream`)."""
+    private = _PRIVATE.get()
+    return private if private is not None else ctx.ids.random
+
+
+@contextmanager
+def private_stream(seed_material: str) -> Iterator[None]:
+    """Draw every id minted inside the block from a stream of its own, derived from
+    `seed_material`, so a dry run (the invoice preview, which runs the real engine and
+    rolls its writes back) leaves `ctx.ids` exactly where it was: the next real create
+    mints the same id it would have minted had the preview never run."""
+    token = _PRIVATE.set(_DerivedStream(seed_material))
+    try:
+        yield
+    finally:
+        _PRIVATE.reset(token)
+
+
+def derived_token(material: str, length: int) -> str:
+    """`length` id characters derived from `material` alone: a pure function, no stream
+    drawn. For ids Stripe mints for objects this world derives at read time rather than
+    stores (`inpay_`), which must be the same in every fork and under every seed."""
+    digest = int.from_bytes(hashlib.sha256(material.encode()).digest(), "big")
+    chars: list[str] = []
+    for _ in range(length):
+        digest, remainder = divmod(digest, len(ID_ALPHABET))
+        chars.append(ID_ALPHABET[remainder])
+    return "".join(chars)
 
 
 def _base62_encode(value: int, width: int) -> str:
@@ -178,16 +255,29 @@ def stripe_id(
         )
 
     if prefix in FORMAT_A_PREFIXES:
-        token = "".join(ctx.ids.random.choice(ID_ALPHABET) for _ in range(_FORMAT_A_SUFFIX_LEN))
+        token = "".join(stream(ctx).choice(ID_ALPHABET) for _ in range(_FORMAT_A_SUFFIX_LEN))
         return f"{prefix}{token}"
 
     # Format B: structured suffix
     ts = timestamp if timestamp is not None else ctx.clock.iso()
     fragment = _account_fragment(ctx)
     t_group = _base62_timestamp(ts)
-    random_part = "".join(ctx.ids.random.choice(ID_ALPHABET) for _ in range(_RANDOM_CHARS_B))
+    random_part = "".join(stream(ctx).choice(ID_ALPHABET) for _ in range(_RANDOM_CHARS_B))
     token = f"{version_digit}{t_group}{fragment}{random_part}"
     return f"{prefix}{token}"
+
+
+def derived_id(ctx: seahaven.Ctx, prefix: str, *, timestamp: str, material: str) -> str:
+    """A Format B id whose random part is `derived_token(material)` instead of a draw.
+
+    The shape of `stripe_id` (version digit, timestamp group, account fragment, 8 chars),
+    with nothing taken from any stream: the same `material` gives the same id in every fork
+    of a fixture and under every seed. For objects this world derives at read time rather
+    than stores: an invoice's `inpay_` payments are a function of the invoice (D-025, Sam's
+    ruling: off the fixture's id stream).
+    """
+    token = derived_token(f"{prefix}{material}", _RANDOM_CHARS_B)
+    return f"{prefix}1{_base62_timestamp(timestamp)}{_account_fragment(ctx)}{token}"
 
 
 def coupon_id(ctx: seahaven.Ctx, supplied: str | None) -> str:
@@ -200,4 +290,4 @@ def coupon_id(ctx: seahaven.Ctx, supplied: str | None) -> str:
     """
     if supplied is not None:
         return supplied
-    return "".join(ctx.ids.random.choice(string.ascii_letters + string.digits) for _ in range(8))
+    return "".join(stream(ctx).choice(string.ascii_letters + string.digits) for _ in range(8))

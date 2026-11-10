@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 import seahaven
 
-from seahaven_stripe_world import _json
+from seahaven_stripe_world import _ids, _json
 from seahaven_stripe_world.dispatch.params import Param, ParamSpec
 from seahaven_stripe_world.dispatch.resource import (
     DeleteSpec,
@@ -394,7 +394,7 @@ def _mint_prefix(ctx: seahaven.Ctx) -> str:
     """`invoice_prefix`: 8 uppercase alphanumerics from the seeded stream
     (`components/data_model.md` §3.13) — the same shape as a minted coupon id."""
     alphabet = string.ascii_uppercase + string.digits
-    return "".join(ctx.ids.random.choice(alphabet) for _ in range(8))
+    return "".join(_ids.stream(ctx).choice(alphabet) for _ in range(8))
 
 
 SPEC = register(

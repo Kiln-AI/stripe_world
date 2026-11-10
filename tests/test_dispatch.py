@@ -50,16 +50,23 @@ def test_an_unwired_route_is_a_world_bug(probe: Any) -> None:
         world.instance(None, now=BLANK_NOW) as instance,
         pytest.raises(seahaven.WorldBug, match="not wired"),
     ):
-        instance.call("call_stripe", method="POST", path="/v1/invoices/create_preview")
+        instance.call("call_stripe", method="POST", path="/v1/invoices/in_x/attach_payment")
 
 
 def test_an_unwired_catalogued_route_is_refused_on_the_mcp_face(
-    instance: seahaven.Instance,
+    instance: seahaven.Instance, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On the MCP tools the catalogue gate answers first: invoice preview is
-    catalogued but unwired, so it gets the bucket-B refusal, not the WorldBug."""
+    """On the MCP tools the catalogue gate answers first: a catalogued but unwired route
+    gets the bucket-B refusal, not the WorldBug. Since D-025 wired the invoice preview no
+    catalogued route is unwired, so the catalogue is patched to catalogue an unwired one
+    (`attach_payment`, absent on the real MCP)."""
+    from seahaven_stripe_world.spec import catalogue
+
+    op = "PostInvoicesInvoiceAttachPayment"
+    monkeypatch.setattr(catalogue, "ABSENT", catalogue.ABSENT - {op})
+    monkeypatch.setattr(catalogue, "CATALOGUED", catalogue.CATALOGUED | {op})
     with pytest.raises(StripeToolError) as exc_info:
-        api_write(instance, "POST", "/v1/invoices/create_preview", {})
+        api_write(instance, "POST", "/v1/invoices/in_x/attach_payment", {})
     assert exc_info.value.status == 403
 
 

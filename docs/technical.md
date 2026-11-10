@@ -74,15 +74,15 @@ and no world default.
 
 ## What it covers
 
-**155 routed operations** across 25 SQLite tables, pinned to Stripe API version
+**161 routed operations** across 27 SQLite tables, pinned to Stripe API version
 `2026-08-26.dahlia`. The operation count is asserted by a test and cannot drift silently.
-Discovery covers the 123 operations the real Stripe MCP catalogues (72 routed, 51 catalogued but
+Discovery covers the 123 operations the real Stripe MCP catalogues (78 routed, 45 catalogued but
 unrouted, which answer a product-activation or permission refusal when called); the remaining 471
 operations in spec3.json are absent on the real MCP and answer "not available" when addressed
 directly.
 
-The two faces reach different sets. Stripe's HTTP API answers all 155 routed operations, so an SDK
-can create payment methods and confirm payment intents. The MCP tools reach the 72 routed
+The two faces reach different sets. Stripe's HTTP API answers all 161 routed operations, so an SDK
+can create payment methods and confirm payment intents. The MCP tools reach the 78 routed
 operations the real Stripe MCP catalogues, as the real server does: an agent cannot, for example,
 create a payment method through `stripe_api_write`, and nor can it on Stripe's own server.
 
@@ -92,7 +92,10 @@ create a payment method through `stripe_api_write`, and nor can it on Stripe's o
 `payment_intents`, `charges`, `refunds`, `disputes`, `setup_intents`, `balance`,
 `balance_transactions`, `payouts`, `subscriptions`, `subscription_items`,
 `subscription_schedules`, `invoices`, `invoiceitems`, `credit_notes`,
-`customer_balance_transactions`, `events`.
+`customer_balance_transactions`, `events`, `payment_links` (with their line items), and
+`invoice_payments` (a read-only list derived from each paid invoice's charge or out-of-band
+settlement). The invoice preview (`POST /v1/invoices/create_preview`) runs the billing engine
+inside a savepoint it rolls back, so a preview writes nothing and draws no id.
 
 ### Billing engine
 

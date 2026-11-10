@@ -215,7 +215,7 @@ def test_an_unrouted_path_is_stripes_404(instance: seahaven.Instance) -> None:
     [
         ("GET", "/v1/customers/cus_x/discount"),
         ("GET", "/v1/customers/cus_x/subscriptions"),
-        ("POST", "/v1/invoices/create_preview"),
+        ("POST", "/v1/invoices/in_x/attach_payment"),
     ],
 )
 def test_an_operation_the_table_carries_but_this_world_has_not_built_is_404(
@@ -344,3 +344,16 @@ def test_a_key_on_a_get_is_echoed_and_not_stored(instance: seahaven.Instance) ->
     assert answer.status == 200
     assert answer.headers["idempotency-key"] == "k1"
     assert key_rows(instance) == []
+
+
+def test_an_invoice_preview_over_http_writes_nothing(instance: seahaven.Instance) -> None:
+    """D-025: the preview's rolled-back savepoint nests inside the handler's own."""
+    cus = send(instance, "POST", "/v1/customers", "email=p%40example.test").body["id"]
+    send(instance, "POST", "/v1/invoiceitems", f"customer={cus}&amount=1200&currency=usd")
+    events = instance.inspect().one("SELECT count(*) AS n FROM events")
+    answer = send(instance, "POST", "/v1/invoices/create_preview", f"customer={cus}")
+    assert answer.status == 200
+    assert answer.body["id"].startswith("upcoming_in_")
+    assert answer.body["total"] == 1200
+    assert instance.inspect().one("SELECT count(*) AS n FROM invoices") == {"n": 0}
+    assert instance.inspect().one("SELECT count(*) AS n FROM events") == events

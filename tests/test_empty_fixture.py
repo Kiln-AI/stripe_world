@@ -48,6 +48,8 @@ def test_an_instance_of_empty_has_the_schema_and_no_rows(instance: seahaven.Inst
         "invoices",
         "invoices_fts",
         "payment_intents",
+        "payment_link_line_items",
+        "payment_links",
         "payment_methods",
         "payouts",
         "prices",
@@ -84,6 +86,8 @@ def test_an_instance_of_empty_has_the_schema_and_no_rows(instance: seahaven.Inst
         "invoices",
         "credit_notes",
         "customer_balance_transactions",
+        "payment_links",
+        "payment_link_line_items",
     ):
         assert instance.inspect().one(f"SELECT count(*) AS n FROM {table}") == {"n": 0}
 
@@ -102,7 +106,7 @@ def test_the_counters_seed_is_present_and_untracked(instance: seahaven.Instance)
     a call makes) stay out of the change log a graded episode reads.
     """
     seeded = instance.inspect().rows("SELECT name, value FROM counters ORDER BY name")
-    assert len(seeded) == 22
+    assert len(seeded) == 24
     assert {row["value"] for row in seeded} == {0}
     assert instance.change_log() == []
 
