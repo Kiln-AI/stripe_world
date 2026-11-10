@@ -48,7 +48,8 @@ def test_create_answers_the_documented_defaults(instance) -> None:
     }
     assert body["billing_address_collection"] == "auto"
     assert body["customer_creation"] == "if_required"
-    assert body["payment_method_collection"] == "always"
+    # Recorded (D-027 cassette d027_payment_links).
+    assert body["payment_method_collection"] == "if_required"
     assert body["submit_type"] == "auto"
     assert body["invoice_creation"]["enabled"] is False
     assert body["subscription_data"] is None
@@ -88,8 +89,14 @@ def test_a_test_mode_url(instance) -> None:
 def test_a_recurring_link_carries_subscription_data(instance) -> None:
     monthly = price(instance, recurring={"interval": "month"})
     body = link(instance, {"price": monthly, "quantity": 1})
-    assert body["invoice_creation"] is None
+    # Recorded (D-027 cassette d027_payment_links): invoice creation disabled, payment methods
+    # always collected, and the trial end creates an invoice without a payment method.
+    assert body["invoice_creation"]["enabled"] is False
+    assert body["payment_method_collection"] == "always"
     assert body["subscription_data"]["invoice_settings"] == {"issuer": {"type": "self"}}
+    assert body["subscription_data"]["trial_settings"] == {
+        "end_behavior": {"missing_payment_method": "create_invoice"}
+    }
 
 
 def test_line_items_list_and_expand_in_creation_order(instance) -> None:

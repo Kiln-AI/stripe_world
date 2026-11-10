@@ -115,12 +115,20 @@ def test_the_next_renewal_is_previewed_as_an_upcoming_draft(instance) -> None:
     assert exc_info.value.status == 404
 
 
-def test_customer_alone_previews_their_next_renewal(instance) -> None:
+def test_a_customer_alone_is_refused(instance) -> None:
+    """Recorded (D-027 cassette d027_invoice_preview): a customer with no `subscription` and no
+    `subscription_details.items` is a 400 with no code, even one with subscriptions."""
     cus = customer(instance)
-    sub = subscribe(instance, cus, monthly_price(instance))
-    body = preview(instance, customer=cus)
-    assert body["parent"]["subscription_details"]["subscription"] == sub["id"]
-    assert body["total"] == 6000
+    subscribe(instance, cus, monthly_price(instance))
+    with pytest.raises(StripeToolError) as exc_info:
+        preview(instance, customer=cus)
+    assert exc_info.value.status == 400
+    error = exc_info.value.stripe_body["error"]
+    assert error["message"] == (
+        "You must provide at least one of: `subscription`, `schedule`, "
+        "`subscription_details.items`, `schedule_details.phases`, `invoice_items`."
+    )
+    assert "code" not in error
 
 
 # --- read-only on the store -------------------------------------------------------------
@@ -136,7 +144,6 @@ def test_a_preview_writes_nothing(instance) -> None:
     log_before = len(instance.change_log())
     for params in (
         {"subscription": sub["id"]},
-        {"customer": cus},
         {
             "subscription": sub["id"],
             "subscription_details": {
@@ -201,11 +208,15 @@ def test_an_always_invoice_change_previews_the_invoice_the_update_would_bill(ins
     assert all(
         line["parent"]["subscription_item_details"]["proration"] for line in body["lines"]["data"]
     )
-    # The proration items the update would write do not exist: their reference is null.
-    assert all(
-        line["parent"]["subscription_item_details"]["invoice_item"] is None
-        for line in body["lines"]["data"]
-    )
+    # The proration lines name the ii_ ids of the pending items the update would write
+    # (recorded), which do not exist after the preview.
+    for line in body["lines"]["data"]:
+        ii = line["parent"]["subscription_item_details"]["invoice_item"]
+        assert ii.startswith("ii_")
+        with pytest.raises(StripeToolError):
+            call(instance, "GET", f"/v1/invoiceitems/{ii}")
+    assert body["billing_reason"] == "upcoming"
+    assert body["parent"]["subscription_details"]["subscription_proration_date"] == body["created"]
     updated = call(instance, "POST", f"/v1/subscriptions/{sub['id']}", change)
     real = call(instance, "GET", f"/v1/invoices/{updated['latest_invoice']}")
     assert body["total"] == real["total"]
@@ -298,30 +309,36 @@ def test_a_would_be_subscription_is_previewed_without_a_payment_method(instance)
     cus = customer(instance, card=False)
     price = monthly_price(instance)
     body = preview(instance, customer=cus, subscription_details={"items": [{"price": price}]})
+    # Recorded (D-027 cassette d027_invoice_preview).
     assert body["collection_method"] == "charge_automatically"
     assert body["due_date"] is None
-    assert body["billing_reason"] == "upcoming"
+    assert body["billing_reason"] == "subscription_create"
+    assert (body["auto_advance"], body["next_payment_attempt"]) == (False, None)
+    assert body["automatically_finalizes_at"] is None
     (line,) = body["lines"]["data"]
     assert line["amount"] == 3000
     assert call(instance, "GET", "/v1/subscriptions", {"customer": cus})["data"] == []
 
 
-def test_a_customer_with_only_pending_items_previews_them(instance) -> None:
+def test_a_customer_with_only_pending_items_is_refused(instance) -> None:
+    """Pending items alone name nothing to preview (`invoice_items` is cut here)."""
     cus = customer(instance)
     call(instance, "POST", "/v1/invoiceitems", {"customer": cus, "amount": 1500, "currency": "usd"})
-    body = preview(instance, customer=cus)
-    assert body["parent"] is None
-    assert body["total"] == 1500
-    assert body["lines"]["data"][0]["parent"]["type"] == "invoice_item_details"
+    with pytest.raises(StripeToolError) as exc_info:
+        preview(instance, customer=cus)
+    assert exc_info.value.status == 400
 
 
 # --- refusals -------------------------------------------------------------------------------
 
 
 def test_nothing_upcoming_is_invoice_upcoming_none(instance) -> None:
+    """Unrecorded (declared): a subscription with nothing to bill next."""
     cus = customer(instance)
+    sub = subscribe(instance, cus, monthly_price(instance))
+    call(instance, "POST", f"/v1/subscriptions/{sub['id']}", {"cancel_at_period_end": True})
     with pytest.raises(StripeToolError) as exc_info:
-        preview(instance, customer=cus)
+        preview(instance, subscription=sub["id"])
     assert exc_info.value.status == 404
     error = exc_info.value.stripe_body["error"]
     assert error["code"] == "invoice_upcoming_none"

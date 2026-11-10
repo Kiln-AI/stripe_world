@@ -29,7 +29,7 @@ logged for you to check.
 
 ## How real is it?
 
-- **161 Stripe API operations across 27 tables**, pinned to API version `2026-08-26.dahlia`. Every
+- **165 Stripe API operations across 27 tables**, pinned to API version `2026-08-26.dahlia`. Every
   object shape aligned to Stripe's OpenAPI spec.
 - **A billing engine, not just CRUD.** Subscriptions move through all eight statuses. Invoices go
   from draft to open to paid, void or uncollectible. Proration, dunning, credit notes and a balance

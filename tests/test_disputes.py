@@ -320,7 +320,7 @@ def test_q73_a_file_evidence_field_answers_no_such_file(instance: seahaven.Insta
         )
     assert exc_info.value.status == 400
     error = exc_info.value.stripe_body["error"]
-    assert error["message"] == "No such file upload: 'file_1Nope'"
+    assert error["message"] == "No such file_upload: 'file_1Nope'"
     assert error["param"] == "evidence[receipt]"
     assert error["code"] == "resource_missing"
     # The refusal wrote nothing: the dispute is still awaiting a response.

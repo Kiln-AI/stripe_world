@@ -328,7 +328,7 @@ _DECLINE_MESSAGES: dict[tuple[str, str | None], str] = {
     ("card_declined", "lost_card"): "Your card was declined.",
     ("card_declined", "stolen_card"): "Your card was declined.",
     ("card_declined", "card_velocity_exceeded"): "Your card was declined.",
-    ("expired_card", None): "Your card has expired.",
+    ("expired_card", "expired_card"): "Your card has expired.",
     ("incorrect_cvc", None): "Your card's security code is incorrect.",
     (
         "processing_error",
@@ -337,6 +337,20 @@ _DECLINE_MESSAGES: dict[tuple[str, str | None], str] = {
 }
 
 _AUTHENTICATION_REQUIRED = "Your card was declined. This transaction requires authentication."
+
+
+def decline_fields(tags: Mapping[str, str]) -> tuple[str, str | None, str | None]:
+    """`(code, decline_code, param)` of a `charge_declined` card.
+
+    An expired card declines with `decline_code: expired_card` and `param: exp_month`
+    beside `code: expired_card` (recorded: Q-44, cassette q44_expired_card_decline, for a
+    PaymentIntent; Phase 10 for a SetupIntent). Every other decline carries its tag's
+    decline code and no param (Phase 8)."""
+    code = tags["charge_declined"]
+    if code == "expired_card":
+        return code, "expired_card", "exp_month"
+    return code, tags.get("decline_code"), None
+
 
 # --- shared refusal helpers (recorded spellings, Phase 8) -----------------------------
 
@@ -454,6 +468,7 @@ def _last_payment_error(
     message: str,
     charge: str | None,
     pm_body: dict[str, Any],
+    param: str | None = None,
 ) -> dict[str, object]:
     """The recorded shape: `charge` present only when a charge row exists
     (the 3DS off-session decline writes none), the payment method always the
@@ -469,6 +484,8 @@ def _last_payment_error(
     }
     if charge is not None:
         error["charge"] = charge
+    if param is not None:
+        error["param"] = param
     return error
 
 
@@ -565,13 +582,13 @@ def _confirm(
 
     declined_charge = "charge_declined" in tags
     if tags.get("three_d_secure") == "required" or declined_charge:
+        decline_param: str | None = None
         if tags.get("three_d_secure") == "required":
             code = "authentication_required"
             decline_code: str | None = "authentication_required"
             message = _AUTHENTICATION_REQUIRED
         else:
-            code = tags["charge_declined"]
-            decline_code = tags.get("decline_code")
+            code, decline_code, decline_param = decline_fields(tags)
             message = _DECLINE_MESSAGES.get((code, decline_code))
             if message is None:
                 # The §3.4.4 reason: a magic card without its message row is
@@ -610,6 +627,7 @@ def _confirm(
             message=message,
             charge=charge_id,
             pm_body=pm_body,
+            param=decline_param,
         )
         ctx.db.execute(
             "UPDATE payment_intents SET status = 'requires_payment_method', "
@@ -637,6 +655,7 @@ def _confirm(
                 code=code,
                 decline_code=decline_code,
                 message=message,
+                param=decline_param,
                 charge=charge_id,
                 sub_objects=sub_objects,
             ),

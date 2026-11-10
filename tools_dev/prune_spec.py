@@ -56,7 +56,7 @@ EVENT_TYPES_TXT = (
 )
 
 API_VERSION = "2026-08-26.dahlia"
-ROUTE_COUNT = 161
+ROUTE_COUNT = 165
 # Regression guards against a spec bump silently reintroducing the closure
 # inflation (components/discovery.md §3): crossing either forces a human
 # decision rather than a quiet multi-hundred-schema regrowth.
@@ -93,6 +93,20 @@ ROOTS = (
     "/v1/invoice_payments",
 )
 
+# D-027 (QUIRKS Q-04e): the Connect reads the real MCP catalogues, routed one by one (their
+# roots carry dozens of Connect writes this world does not route). A non-platform account
+# answers them with empty lists and "No such transfer" (recorded, cassettes
+# q04e_connect_reads and d027_connect_retrieve). `GetAccountsAccount` stays unrouted: its
+# real answers embed the caller's masked key or a dashboard URL naming the account.
+CONNECT_READS = frozenset(
+    {
+        ("get", "/v1/accounts"),
+        ("get", "/v1/application_fees"),
+        ("get", "/v1/transfers"),
+        ("get", "/v1/transfers/{transfer}"),
+    }
+)
+
 # The customer sub-resource families cut outright (functional spec §3.2). The
 # legacy /v1/customers/{customer}/subscriptions* alias family is NOT here: the
 # 148 routes it (components/dispatcher.md §3.1.3), as it does
@@ -114,8 +128,9 @@ CUT_CUSTOMER_SUBRESOURCES = frozenset(
 # (architecture §7, functional spec §11.1). Seeded into the closure after
 # the main walk so the schema-conformance validator can check them, without
 # removing them from STOPLIST_NAMES (which would let every on_behalf_of
-# union inflate the closure).
-TOOL_OUTPUT_SCHEMAS = frozenset({"account"})
+# union inflate the closure). `application_fee` and `transfer` are the item
+# schemas of the D-027 Connect read lists (always empty here).
+TOOL_OUTPUT_SCHEMAS = frozenset({"account", "application_fee", "transfer"})
 
 # Schemas the closure walker never enters, per the rulings in
 # specs/.../api-surface-and-object-graph/scope-boundary-edges.md. The list is
@@ -520,13 +535,18 @@ class GenerationError(Exception):
 def derive_operations(
     full_spec: dict[str, Any], *, expected_count: int = ROUTE_COUNT
 ) -> tuple[Route, ...]:
-    """The 161 routed operations, mechanically: the 24 resource-root prefixes
+    """The 165 routed operations, mechanically: the 24 resource-root prefixes
     minus the 33 cuts (components/dispatcher.md §1.3, plus the absent invoice-payment
-    retrieve), plus the 7 search endpoints (Phase 22). The count is asserted
-    (`expected_count` exists so a synthetic spec can exercise the cut rules), so a spec
+    retrieve), plus the 7 search endpoints (Phase 22), plus the 4 `CONNECT_READS`. The count
+    is asserted (`expected_count` exists so a synthetic spec can exercise the cut rules), so a spec
     bump that moves it fails generation instead of drifting scope."""
     routes: list[Route] = []
     for path, path_item in full_spec["paths"].items():
+        for method, operation in path_item.items():
+            if (method, path) in CONNECT_READS:
+                routes.append(
+                    Route(method=method.upper(), pattern=path, op_id=operation["operationId"])
+                )
         if "/".join(path.split("/")[:3]) not in ROOTS:
             continue
         for method, operation in path_item.items():

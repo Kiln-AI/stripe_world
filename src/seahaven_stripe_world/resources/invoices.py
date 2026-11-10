@@ -10,9 +10,9 @@ POST sub-actions name `id`), `/pay` on a draft finalizes and collects inside
 the one call, and a $0 finalize settles to `paid` with
 `attempted: true, attempt_count: 0`.
 
-Body rulings against the recordings: `rendering` is emitted as null (the
-recorded account's dashboard default object is an account echo, and
-subscription invoices record null); `hosted_invoice_url`/`invoice_pdf` are
+Body rulings against the recordings: `rendering` is emitted as null until a
+caller sets it (the recorded account's dashboard default object is an account
+echo, and subscription invoices record null); `hosted_invoice_url`/`invoice_pdf` are
 derived id-shaped URLs from finalization on (the credit_note.pdf
 precedent); `webhooks_delivered_at` mirrors `created`; `payments` and
 `threshold_reason` are omitted (neither required nor ever non-empty here);
@@ -21,7 +21,7 @@ config (`startup`-family state, defaulting like the ledger's constants).
 
 Scope cuts, declared in `allowed_differences.py`: `attach_payment` stays
 unrouted (`create_preview` is routed since D-025, in `invoice_preview.py`); the
-Connect/shipping/rendering/custom-field create/update parameters, `/pay`'s
+Connect/shipping/custom-field create/update parameters (and `rendering` on create), `/pay`'s
 `mandate`/`off_session`/`source`/`payment_method` family, and
 `invoice_payment.paid` (invoice payments are derived at read time,
 `invoice_payments.py`, never stored) are cut.
@@ -92,7 +92,10 @@ _TAX_RATES = Param(name="tax_rates", kind="array", item=Param(name="", kind="id"
 #: `PostInvoicesInvoice`); `tax_rates` is a line parameter only, so on the invoice it is
 #: Stripe's unknown-parameter refusal.
 _DEFAULT_TAX_RATES = Param(
-    name="default_tax_rates", kind="array", item=Param(name="", kind="id", id_prefixes=TXR)
+    name="default_tax_rates",
+    kind="array",
+    item=Param(name="", kind="id", id_prefixes=TXR),
+    unset_with_empty_string=True,
 )
 
 #: Q-17h: an entry names one of `coupon`, `discount` (one the customer already carries) or
@@ -100,6 +103,7 @@ _DEFAULT_TAX_RATES = Param(
 _DISCOUNTS = Param(
     name="discounts",
     kind="array",
+    unset_with_empty_string=True,
     item=Param(
         name="",
         kind="object",
@@ -150,6 +154,66 @@ INVOICE_CREATE = ParamSpec(
     metadata=True,
 )
 
+#: spec3 `rendering` on invoice update, minus `template`/`template_version` (no invoice
+#: rendering template can exist here, the API to make one is absent on the real MCP).
+_RENDERING = Param(
+    name="rendering",
+    kind="object",
+    shape=(
+        Param(
+            name="amount_tax_display",
+            kind="literal",
+            choices=("exclude_tax", "include_inclusive_tax"),
+            unset_with_empty_string=True,
+        ),
+        Param(
+            name="pdf",
+            kind="object",
+            shape=(Param(name="page_size", kind="literal", choices=("a4", "auto", "letter")),),
+        ),
+    ),
+)
+
+#: Q-69 (recorded, D-027 cassette q69_open_invoice_updates, identical for a send_invoice and
+#: a charge_automatically invoice finalized with auto_advance=false): beyond `metadata`, an
+#: open invoice takes exactly these four.
+_OPEN_EDITABLE = frozenset(
+    ("auto_advance", "default_payment_method", "rendering", "statement_descriptor")
+)
+
+#: Q-69: the open-invoice refusal per field, recorded verbatim — `(message, param)`.
+_FINALIZED = "Finalized invoices can't be updated in this way"
+_NO_LONGER_DRAFT = "This invoice is no longer a draft and cannot be updated."
+_NON_DRAFT_REFUSALS: dict[str, tuple[str, str]] = {
+    "collection_method": (_NO_LONGER_DRAFT, "collection_method"),
+    "days_until_due": (_NO_LONGER_DRAFT, "days_until_due"),
+    "due_date": (_NO_LONGER_DRAFT, "due_date"),
+    # Cut here (QUIRKS Q-17i), so refused as unknown on a draft; on a finalized invoice the
+    # recorded refusal wins (`refuse_cut_parameter_when_finalized`), params as recorded.
+    "custom_fields": (_FINALIZED, "custom_fields"),
+    "account_tax_ids": (_NO_LONGER_DRAFT, "merchant_tax_ids"),
+    "shipping_details": (_NO_LONGER_DRAFT, "shipping_details_param"),
+}
+
+_CUT_ON_UPDATE = frozenset(("custom_fields", "account_tax_ids", "shipping_details"))
+
+
+def refuse_cut_parameter_when_finalized(
+    ctx: seahaven.Ctx, invoice_id: str, param: str | None
+) -> None:
+    """Q-69: real Stripe refuses `custom_fields`, `account_tax_ids` and `shipping_details` on
+    a finalized invoice with the recorded messages (D-027 cassette q69_open_invoice_updates);
+    this world cuts the three, so without this they would answer `parameter_unknown` there
+    too. A draft (or an unknown invoice) keeps the cut's answer: this returns."""
+    if param not in _CUT_ON_UPDATE:
+        return
+    row = ctx.db.one("SELECT status FROM invoices WHERE id = ?", invoice_id)
+    if row is None or row["status"] == "draft":
+        return
+    message, wire_param = _NON_DRAFT_REFUSALS[param]
+    raise invalid_request(message, param=wire_param)
+
+
 INVOICE_UPDATE = ParamSpec(
     op_id="PostInvoicesInvoice",
     path=("invoice",),
@@ -169,6 +233,7 @@ INVOICE_UPDATE = ParamSpec(
         _DISCOUNTS,
         Param(name="due_date", kind="timestamp"),
         Param(name="footer", kind="string", max_length=5_000, unset_with_empty_string=True),
+        _RENDERING,
         Param(name="statement_descriptor", kind="string", max_length=22),
     ),
     metadata=True,
@@ -345,6 +410,22 @@ def _default_tax_rate_bodies(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> list[
     return bodies
 
 
+def _rendering_body(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Null until a caller sets `rendering` (the account-default ruling in the module
+    docstring); then spec3's `invoices_resource_invoice_rendering` with what was set (recorded
+    after `rendering[pdf][page_size]=letter`: `{amount_tax_display: null, pdf: {page_size:
+    letter}, template: null, template_version: null}`, D-027 cassette q69)."""
+    stored = _load_dict(row.get("rendering"))
+    if row.get("rendering") is None:
+        return None
+    return {
+        "amount_tax_display": stored.get("amount_tax_display"),
+        "pdf": stored.get("pdf"),
+        "template": None,
+        "template_version": None,
+    }
+
+
 def _discount_ids(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> list[str]:
     loaded: object = _json.loads(row["discounts"])
     discounts = loaded if isinstance(loaded, list) else []
@@ -453,6 +534,7 @@ FIELDS = FieldMap(
         "webhooks_delivered_at": lambda ctx, row: _time.to_unix(row["created"]),
         "account_country": lambda ctx, row: _account_field(ctx, "country", "US"),
         "account_name": lambda ctx, row: _account_field(ctx, "name", None),
+        "rendering": _rendering_body,
     },
     constants={
         "application": None,
@@ -474,7 +556,6 @@ FIELDS = FieldMap(
         "latest_revision": None,
         "on_behalf_of": None,
         "receipt_number": None,
-        "rendering": None,
         "shipping_cost": None,
         "shipping_details": None,
         "test_clock": None,
@@ -631,7 +712,16 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
         discounts=discounts,
         # The sweep and the field set land inside the one create, so the
         # emitted `invoice.created` snapshot is the object as answered.
-        sweep=params.get("pending_invoice_items_behavior") == "include",
+        # With `subscription`, the subscription's pending items are swept unless the caller
+        # says `exclude` (recorded, D-027 cassette q54_invoice_subscription_param: the
+        # behavior omitted, the tagged item became the invoice's one line).
+        sweep=(
+            params.get("pending_invoice_items_behavior") == "include"
+            or (
+                subscription_id is not None
+                and params.get("pending_invoice_items_behavior") != "exclude"
+            )
+        ),
         extra_columns=extra_columns,
     )
     if any(d.get("invoice", "") is None for d in discounts):
@@ -737,17 +827,22 @@ def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
     37-38 — description on a paid invoice refuses, metadata succeeds)."""
     params = req.params
     row = _invoice(ctx, req, param="id")
-    if row["status"] != "draft" and params:
-        # Any field parameter on a finalized invoice is the recorded
-        # refusal; `metadata` is lifted out of `params` by the binder, so
-        # its recorded success never reaches this branch.
-        raise invalid_request(
-            "Finalized invoices can't be updated in this way", param=sorted(params)[0]
-        )
+    if row["status"] != "draft":
+        # `metadata` is lifted out of `params` by the binder, so its recorded success never
+        # reaches the refusal. An open invoice also takes `_OPEN_EDITABLE` (Q-69); every
+        # other field is refused with its recorded message. A paid, void or uncollectible
+        # invoice refuses the four too (cassette 13 steps 37-38 record `description` on a
+        # paid invoice; the four there are unrecorded).
+        allowed = _OPEN_EDITABLE if row["status"] == "open" else frozenset()
+        refused = sorted(name for name in params if name not in allowed)
+        if refused:
+            message, param = _NON_DRAFT_REFUSALS.get(refused[0], (_FINALIZED, refused[0]))
+            raise invalid_request(message, param=param)
     old = serialize(ctx, row)
     if row["status"] != "draft":
-        # metadata-only (recorded): apply and answer.
-        return _apply_metadata(ctx, req, row, old)
+        if params:
+            _apply_open_edits(ctx, row, params)
+        return _apply_metadata(ctx, req, _re_read(ctx, row["id"]), old)
     days_until_due = params.get("days_until_due")
     due_date = params.get("due_date")
     if days_until_due is not None or due_date is not None:
@@ -807,9 +902,49 @@ def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
             int(params["auto_advance"]),
             row["id"],
         )
+    if "rendering" in params:
+        _store_rendering(ctx, row, params["rendering"])
     fresh = _re_read(ctx, row["id"])
     _recompute_window(ctx, fresh)
     return _apply_metadata(ctx, req, _re_read(ctx, row["id"]), old)
+
+
+def _store_rendering(ctx: seahaven.Ctx, row: Mapping[str, Any], update: Mapping[str, Any]) -> None:
+    """Merge a `rendering` update into the stored object (leaf by leaf, like the other
+    nested invoice settings here; unprobed which way Stripe merges)."""
+    current = _load_dict(row.get("rendering"))
+    merged = {**current, **{key: value for key, value in update.items()}}
+    ctx.db.execute("UPDATE invoices SET rendering = ? WHERE id = ?", _json.dumps(merged), row["id"])
+
+
+def _apply_open_edits(ctx: seahaven.Ctx, row: Mapping[str, Any], params: Mapping[str, Any]) -> None:
+    """Q-69: the four fields an open invoice takes (recorded 200s, D-027 cassette
+    q69_open_invoice_updates). `default_payment_method` must be the customer's own card, as on
+    a draft. `auto_advance` re-schedules the collection attempt the draft rule schedules: on a
+    charge_automatically invoice `true` sets `next_payment_attempt` to `created + 3600` and
+    `false` clears it (recorded); a send_invoice invoice schedules none (recorded)."""
+    if params.get("default_payment_method") is not None:
+        _lookup.require_customer_payment_method(
+            ctx, params["default_payment_method"], row["customer"], param="default_payment_method"
+        )
+    for column in ("default_payment_method", "statement_descriptor"):
+        if column in params:
+            ctx.db.execute(
+                f"UPDATE invoices SET {column} = ? WHERE id = ?", params[column], row["id"]
+            )
+    if "auto_advance" in params:
+        ctx.db.execute(
+            "UPDATE invoices SET auto_advance = ?, next_payment_attempt = ? WHERE id = ?",
+            int(params["auto_advance"]),
+            invoicing.next_payment_attempt_at(
+                row["created"],
+                auto_advance=bool(params["auto_advance"]),
+                collection_method=row["collection_method"],
+            ),
+            row["id"],
+        )
+    if "rendering" in params:
+        _store_rendering(ctx, row, params["rendering"])
 
 
 def _apply_metadata(

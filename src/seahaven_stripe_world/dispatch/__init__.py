@@ -36,6 +36,7 @@ def dispatch(
     rule.
     """
     match = router_mod.ROUTER.match(method, path)
+    _refuse_cut_parameters_by_state(ctx, match.route.op_id, match.path_values, params or {})
     request = params_mod.bind(
         match.route,
         match.path_values,
@@ -65,3 +66,20 @@ def _invoke(ctx: seahaven.Ctx, request: Request) -> dict[str, Any] | ApiResponse
         f"route {route.op_id} is not wired to a handler or resource yet — "
         "its resource phase has not landed"
     )
+
+
+def _refuse_cut_parameters_by_state(
+    ctx: seahaven.Ctx, op_id: str, path_values: Any, raw: Mapping[str, Any]
+) -> None:
+    """A parameter this world cuts, sent to an object whose state real Stripe refuses it in
+    anyway, answers that state refusal rather than `parameter_unknown` (bind reads no tables,
+    so the state check runs before it). The one recorded case: invoice update's cut
+    `custom_fields`, `account_tax_ids` and `shipping_details` on a finalized invoice (Q-69,
+    `resources.invoices.refuse_cut_parameter_when_finalized`); on a draft bind's unknown-
+    parameter refusal still answers."""
+    if op_id != "PostInvoicesInvoice" or not path_values:
+        return
+    from seahaven_stripe_world.resources import invoices
+
+    for name in raw:
+        invoices.refuse_cut_parameter_when_finalized(ctx, str(path_values[0]), name)

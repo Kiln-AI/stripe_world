@@ -5,14 +5,14 @@ probed 2026-09-23). Nothing else of Checkout is routed: a link here is the share
 and its line items, and no checkout session is ever completed against it.
 
 Shapes are spec3's `payment_link` and `item` at `2026-08-26.dahlia`. The defaults a create
-answers with (`after_completion` a hosted confirmation, `billing_address_collection: auto`,
-`customer_creation: if_required`, `payment_method_collection: always`, `submit_type: auto`,
-`invoice_creation` disabled for a one-time link and null for a recurring one,
-`subscription_data` the reverse) are Stripe's documented defaults, not a recording: no
-test-mode key reached this work, so every shape and refusal here is unprobed and declared.
-Id shapes follow Stripe's own docs examples: `plink_` in the 24-character form,
-`li_NpsHNiHSaDeU0X` (14 characters) for a line item, and a test-mode URL
-`https://buy.stripe.com/test_<14>`.
+answers with are recorded (D-027 cassette d027_payment_links): `after_completion` a hosted
+confirmation, `billing_address_collection: auto`, `customer_creation: if_required`,
+`payment_method_collection: if_required` for a one-time link and `always` for a recurring one,
+`submit_type: auto`, `invoice_creation` disabled for both, `subscription_data` (recurring only)
+with `trial_settings.end_behavior.missing_payment_method: create_invoice`, `optional_items`
+absent, and a line item's `metadata` null. Id shapes follow Stripe's own docs examples:
+`plink_` in the 24-character form and `li_NpsHNiHSaDeU0X` (14 characters) for a line item; the
+test-mode URL is `https://buy.stripe.com/test_<23>`.
 
 The request surface is the core of the object. `price_data`, `optional_items`, `custom_fields`,
 `shipping_*`, `subscription_data`, `payment_intent_data`, `automatic_tax`, `consent_collection`,
@@ -56,7 +56,9 @@ __all__ = [
 
 #: "Up to 20 line items are supported" (spec3, `line_items`).
 MAX_LINE_ITEMS = 20
-_URL_TOKEN_LENGTH = 14
+#: Recorded test URLs carry 23 characters after `test_` (D-027 cassette d027_payment_links:
+#: 18 that vary per link, then 5 whose structure is not known; all drawn here).
+_URL_TOKEN_LENGTH = 23
 
 _ADJUSTABLE_QUANTITY = Param(
     name="adjustable_quantity",
@@ -265,7 +267,8 @@ FIELDS = FieldMap(
         "custom_fields": [],
         "managed_payments": None,
         "on_behalf_of": None,
-        "optional_items": None,
+        # Recorded absent (not required by spec3).
+        "optional_items": OMIT,
         "payment_intent_data": None,
         "payment_method_options": None,
         "payment_method_types": None,
@@ -298,7 +301,7 @@ def _line_item_body(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> dict[str, Any]
         "amount_total": subtotal,
         "currency": price_row["currency"],
         "description": product["name"],
-        "metadata": {},
+        "metadata": None,  # recorded null
         "price": prices.SPEC.serializer(ctx, price_row),
         "quantity": row["quantity"],
     }
@@ -505,9 +508,13 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
         "after_completion": _json.dumps(_DEFAULT_AFTER_COMPLETION),
         "currency": currency,
         "custom_text": _json.dumps(_DEFAULT_CUSTOM_TEXT),
-        "invoice_creation": None
-        if recurring
-        else _json.dumps({"enabled": False, "invoice_data": dict(_DEFAULT_INVOICE_DATA)}),
+        # Recorded (D-027 cassette d027_payment_links): disabled for a one-time and a
+        # recurring link alike.
+        "invoice_creation": _json.dumps(
+            {"enabled": False, "invoice_data": dict(_DEFAULT_INVOICE_DATA)}
+        ),
+        # Recorded: `if_required` for a one-time link, `always` for a recurring one.
+        "payment_method_collection": "always" if recurring else "if_required",
         "metadata": _json.dumps(dict(req.metadata.apply({})) if req.metadata else {}),
         "phone_number_collection": _json.dumps({"enabled": False}),
         "subscription_data": _json.dumps(
@@ -516,7 +523,7 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
                 "invoice_settings": {"issuer": {"type": "self"}},
                 "metadata": {},
                 "trial_period_days": None,
-                "trial_settings": None,
+                "trial_settings": {"end_behavior": {"missing_payment_method": "create_invoice"}},
             }
         )
         if recurring

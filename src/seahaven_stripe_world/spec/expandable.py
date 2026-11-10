@@ -47,6 +47,15 @@ EXPANDABLE_FIELDS: dict[str, tuple[str, ...]] = {
     "account_treasury_settings": ("tos_acceptance",),
     "account_unification_account_controller": ("fees", "losses", "stripe_dashboard"),
     "api_errors": ("payment_intent", "payment_method", "setup_intent", "source"),
+    "application_fee": (
+        "account",
+        "application",
+        "balance_transaction",
+        "charge",
+        "fee_source",
+        "originating_transaction",
+        "refunds",
+    ),
     "automatic_tax": ("liability",),
     "balance": (
         "available",
@@ -724,5 +733,12 @@ EXPANDABLE_FIELDS: dict[str, tuple[str, ...]] = {
     "tax_id": ("customer", "owner", "verification"),
     "tax_rate": ("flat_amount",),
     "test_helpers.test_clock": ("status_details",),
+    "transfer": (
+        "balance_transaction",
+        "destination",
+        "destination_payment",
+        "reversals",
+        "source_transaction",
+    ),
     "transfer_data": ("destination", "payment_data"),
 }

@@ -140,7 +140,7 @@ def test_the_wired_surface_is_small_and_named() -> None:
     (two generated reads, four hand-written state transitions), the
     invoices phase's twenty (fifteen invoices -- `attach_payment` stays
     unwired -- plus five invoiceitems), D-025's seven (the invoice preview,
-    the invoice payments list, five payment_links), the
+    the invoice payments list, five payment_links), D-027's four Connect reads, the
     credit-notes-and-customer-balance phase's twelve (eight credit_notes,
     four customer_balance_transactions), and the events phase's two
     (list and retrieve). The rest are routed data awaiting their resource
@@ -219,6 +219,10 @@ def test_the_wired_surface_is_small_and_named() -> None:
         "PostInvoicesInvoiceSend",
         "PostInvoicesInvoiceUpdateLines",
         "PostInvoicesInvoiceVoid",
+        "GetAccounts",
+        "GetApplicationFees",
+        "GetTransfers",
+        "GetTransfersTransfer",
         "GetPaymentLinks",
         "PostPaymentLinks",
         "GetPaymentLinksPaymentLink",

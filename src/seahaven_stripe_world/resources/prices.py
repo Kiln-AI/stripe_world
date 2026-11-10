@@ -320,6 +320,11 @@ def _price_columns(
             unit_amount_decimal = str(unit_amount)
         elif unit_amount_decimal is not None:
             unit_amount = _whole_cents(unit_amount_decimal)
+            if unit_amount is not None:
+                # Echoed normalised: "1500.00" and "1500.0" read back "1500" (recorded, D-027
+                # cassette q45_price_unit_amount_decimal). A fractional decimal is echoed as
+                # sent ("123.45", cassette 07 step 19); no other form is recorded.
+                unit_amount_decimal = str(unit_amount)
     price_created = ctx.clock.iso()
     cols: dict[str, Any] = {
         "id": _ids.stripe_id(ctx, "price_", timestamp=price_created),

@@ -918,8 +918,20 @@ def _apply_phase_to_subscription(
     sub_id: str,
     phase: dict[str, Any],
 ) -> None:
-    """Apply a phase's configuration to the linked subscription."""
+    """Apply a phase's configuration to the linked subscription.
+
+    A phase's `default_tax_rates` become the subscription's when it starts (recorded, D-027
+    probe cassette probe_d027_test_clock: the second phase's 10% rate is on the subscription
+    and its first invoice after the transition). Applied only when they differ, so a phase
+    that repeats the subscription's own rates writes nothing and emits nothing."""
     update_params: dict[str, Any] = {}
+    phase_rates = phase.get("default_tax_rates")
+    if phase_rates:
+        current = ctx.db.one("SELECT default_tax_rates FROM subscriptions WHERE id = ?", sub_id)
+        held = _load_list(current["default_tax_rates"]) if current is not None else []
+        wanted = [r if isinstance(r, str) else r.get("id") for r in phase_rates]
+        if wanted != held:
+            update_params["default_tax_rates"] = wanted
     if phase.get("collection_method") is not None:
         update_params["collection_method"] = phase["collection_method"]
     if phase.get("default_payment_method") is not None:

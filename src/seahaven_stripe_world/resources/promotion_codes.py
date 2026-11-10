@@ -15,6 +15,7 @@ duplicate-active-code message, and `expires_at`'s past and five-year bounds.
 
 import re
 import string
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 import seahaven
@@ -118,8 +119,11 @@ always_present, omit_when_none = presence_sets("promotion_code")
 
 def _promotion_wrapper(ctx: seahaven.Ctx, row) -> dict[str, Any]:
     """The pinned version's wrapper: the stored coupon id, dressed as
-    `{"type": "coupon", "coupon": id}`."""
-    return {"coupon": row["coupon"], "type": "coupon"}
+    `{"type": "coupon", "coupon": id}`. A code whose coupon id was reused after a delete
+    points at the archived row and still names the id it was made for (Q-47)."""
+    from seahaven_stripe_world.resources.coupons import public_coupon_id
+
+    return {"coupon": public_coupon_id(row["coupon"]), "type": "coupon"}
 
 
 FIELDS = FieldMap(
@@ -183,7 +187,7 @@ def _before_create(ctx: seahaven.Ctx, req: Request, cols: dict[str, Any]) -> dic
         )
     # Probed: the unknown coupon refuses at 400 `resource_missing` with the
     # bracket-spelled param — a request-parameter id, not a path one.
-    _lookup.require_live_row(
+    coupon = _lookup.require_live_row(
         ctx, "coupons", "coupon", coupon_id, param="promotion[coupon]", status=400
     )
     cols["coupon"] = coupon_id
@@ -227,8 +231,31 @@ def _before_create(ctx: seahaven.Ctx, req: Request, cols: dict[str, Any]) -> dic
     expires_at = params.get("expires_at")
     if expires_at is not None:
         _check_expires_at(ctx, expires_at)
+    _check_coupon_limits(coupon, params.get("max_redemptions"), expires_at)
     cols["restrictions"] = _json.dumps(_canonical_restrictions(params.get("restrictions")))
     return cols
+
+
+def _check_coupon_limits(
+    coupon: Mapping[str, Any], max_redemptions: int | None, expires_at: str | None
+) -> None:
+    """Q-66: a code may not outlast or out-redeem its coupon. Both refusals recorded verbatim
+    (D-027 cassette q66_promo_limits_vs_coupon): `invalid_request_error`, no code, no param.
+    Unrecorded: equal limits (taken as allowed) and which refusal wins when both apply."""
+    cap = coupon["max_redemptions"]
+    if max_redemptions is not None and cap is not None and max_redemptions > cap:
+        raise invalid_request(
+            f"You cannot set `max_redemptions`: {max_redemptions} when the coupon has "
+            f"`max_redemptions`: {cap}.",
+            pre_execution=True,
+        )
+    redeem_by = coupon["redeem_by"]
+    if expires_at is not None and redeem_by is not None and expires_at > redeem_by:
+        raise invalid_request(
+            "You cannot set `expires_at` to a timestamp after the coupon's `redeem_by`: "
+            f"{_time.to_unix(redeem_by)}.",
+            pre_execution=True,
+        )
 
 
 def _check_expires_at(ctx: seahaven.Ctx, iso: str) -> None:
@@ -259,8 +286,8 @@ def _before_update(ctx: seahaven.Ctx, req: Request, sets: dict[str, Any]) -> dic
 
     A code whose coupon is deleted is permanently inactive (Q-19, docs: "if the underlying
     coupon for a promotion code becomes invalid, all of its promotion codes become permanently
-    inactive ... These promotion codes can't be reactivated"); reactivating one refuses
-    (wording UNVERIFIED)."""
+    inactive ... These promotion codes can't be reactivated"); reactivating one refuses with
+    the recorded message, no code and no param (D-027, cassette q19_coupon_delete_codes)."""
     if sets.get("active"):
         row = ctx.db.one(
             "SELECT p.id, p.active, c.deleted FROM promotion_codes AS p"
@@ -269,8 +296,8 @@ def _before_update(ctx: seahaven.Ctx, req: Request, sets: dict[str, Any]) -> dic
         )
         if row is not None and not row["active"] and row["deleted"]:
             raise invalid_request(
-                "This promotion code's coupon has been deleted, so it cannot be reactivated.",
-                param="active",
+                "This promotion code's coupon is no longer valid, so the code can't be"
+                " reactivated. Create a new coupon and promotion code instead."
             )
     if "restrictions" in sets:
         sets["restrictions"] = _lookup.merge_json_map(
@@ -304,6 +331,7 @@ SPEC = register(
                 column="coupon",
                 kind="exact",
                 references="coupon",
+                references_tombstones=True,
             ),
             ListFilter(name="created", column="created", kind="range"),
             ListFilter(

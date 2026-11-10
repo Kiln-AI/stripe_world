@@ -332,6 +332,11 @@ def _check(
     if kind == "map":
         return _check_map(param, value, path, id_status)
     if kind == "array":
+        if param.unset_with_empty_string and (value == "" or value is None):
+            # Stripe's `""` empties a list (recorded, D-027 cassette
+            # q17_invoice_tax_discount_params: invoice `default_tax_rates: ""` and
+            # `discounts: ""` answer 200 with both cleared); the JSON spelling is `null`.
+            return []
         if not isinstance(value, list):
             raise _invalid("array", path, f"Invalid array: {value!r}")
         if param.item is None:
@@ -914,7 +919,7 @@ def bind(
     by_name = {param.name: param for param in body}
     for key in remaining:
         if key not in by_name:
-            raise unknown_parameter(key)
+            raise unknown_parameter(key, op_id=route.op_id)
     params: dict[str, Any] = {}
     for param in body:
         if param.name in remaining:

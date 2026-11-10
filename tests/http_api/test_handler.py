@@ -349,11 +349,23 @@ def test_a_key_on_a_get_is_echoed_and_not_stored(instance: seahaven.Instance) ->
 def test_an_invoice_preview_over_http_writes_nothing(instance: seahaven.Instance) -> None:
     """D-025: the preview's rolled-back savepoint nests inside the handler's own."""
     cus = send(instance, "POST", "/v1/customers", "email=p%40example.test").body["id"]
-    send(instance, "POST", "/v1/invoiceitems", f"customer={cus}&amount=1200&currency=usd")
+    prod = send(instance, "POST", "/v1/products", "name=preview").body["id"]
+    price = send(
+        instance,
+        "POST",
+        "/v1/prices",
+        f"product={prod}&currency=usd&unit_amount=1200&recurring[interval]=month",
+    ).body["id"]
     events = instance.inspect().one("SELECT count(*) AS n FROM events")
-    answer = send(instance, "POST", "/v1/invoices/create_preview", f"customer={cus}")
+    answer = send(
+        instance,
+        "POST",
+        "/v1/invoices/create_preview",
+        f"customer={cus}&subscription_details[items][0][price]={price}",
+    )
     assert answer.status == 200
     assert answer.body["id"].startswith("upcoming_in_")
     assert answer.body["total"] == 1200
     assert instance.inspect().one("SELECT count(*) AS n FROM invoices") == {"n": 0}
+    assert instance.inspect().one("SELECT count(*) AS n FROM subscriptions") == {"n": 0}
     assert instance.inspect().one("SELECT count(*) AS n FROM events") == events

@@ -336,7 +336,14 @@ _serialize = serializer_for(FIELDS)
 
 
 def serialize(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> dict[str, Any]:
-    return _serialize(ctx, row)
+    """The row's `amount` column is the unit amount for a priced item (the line bills it
+    times `quantity`), but the wire `amount` is the item's total: `unit_amount_decimal: "1000"`
+    with `quantity: 3` reads back `amount: 3000` (recorded, Q-72, D-027 cassette
+    q72_invoiceitem_amount_quantity). A proration row already stores its total."""
+    body = _serialize(ctx, row)
+    if not row["proration"] and isinstance(body.get("amount"), int):
+        body["amount"] = int(row["amount"]) * int(row["quantity"] or 1)
+    return body
 
 
 # --- the row writer the invoice routes share ------------------------------------------
@@ -604,9 +611,10 @@ def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
             ctx, "subscriptions", "subscription", subscription_id, param="subscription", status=400
         )
         if subscription["customer"] != customer["id"]:
-            # UNVERIFIED wording: the item and its subscription must share a customer.
+            # Recorded (D-027 cassette d027_d025_refusals): 400 `resource_missing`.
             raise invalid_request(
-                f"The subscription {subscription_id} does not belong to customer {customer['id']}.",
+                f"Customer {customer['id']} does not have a subscription with ID {subscription_id}",
+                code="resource_missing",
                 param="subscription",
             )
     amount, currency, pricing, name = _unit_source(ctx, params)
@@ -682,7 +690,13 @@ def _unit_source(
     `PostInvoiceitems`). Exactly one of `amount`, `unit_amount_decimal` (both with
     `currency`), `pricing.price` (an existing one-time price) or `price_data` (an inline
     one-time price on an existing product). The row's `amount` stays this world's unit
-    amount, billed times `quantity` (QUIRKS Q-72)."""
+    amount, billed times `quantity`; `amount` itself refuses a `quantity` (Q-72)."""
+    if params.get("amount") is not None and params.get("quantity") is not None:
+        # Recorded verbatim (Q-72, D-027 cassette q72_invoiceitem_amount_quantity): `amount`
+        # is the item's total, so a quantity beside it is refused, param `amount`.
+        raise invalid_request(
+            "You may only specify one of these parameters: amount, quantity.", param="amount"
+        )
     given = [name for name in _PRICING_SOURCES if params.get(name) is not None]
     if len(given) > 1:
         # Stripe's mutually-exclusive wording (the coupon create's probed spelling).
@@ -709,7 +723,14 @@ def _unit_source(
         price = _lookup.require_live_row(
             ctx, "prices", "price", price_id, param="pricing[price]", status=400
         )
-        if price["type"] != "one_time" or price["unit_amount"] is None:
+        if price["type"] != "one_time":
+            # Recorded (D-027 cassette d027_d025_refusals): no code, `param: price`.
+            raise invalid_request(
+                "The price specified is set to `type=recurring` but this field only accepts "
+                "prices with `type=one_time`.",
+                param="price",
+            )
+        if price["unit_amount"] is None:
             # UNVERIFIED wording; an invoice item bills one fixed one-time unit amount.
             raise invalid_request(
                 f"The price specified ({price_id}) must be a one-time price with a "

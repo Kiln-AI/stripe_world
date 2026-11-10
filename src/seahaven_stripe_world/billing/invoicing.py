@@ -225,7 +225,7 @@ class ItemLine:
     quantity: int
     period_start: str
     period_end: str
-    description: str
+    description: str | None
     proration: bool = False
     invoice_item_id: str | None = None
     discountable: bool = True
@@ -342,6 +342,7 @@ def compute_totals(
     tax_rates: Sequence[TaxRateSpec] = (),
     invoice_id: str = "",
     livemode: bool = True,
+    tax_exempt: str | None = None,
 ) -> Totals:
     """The recorded arithmetic, pure: per-line amounts, invoice-scope
     discounts apportioned floor-then-remainder (`_money`'s rule, documented
@@ -350,7 +351,15 @@ def compute_totals(
 
     `invoice_id` is threaded only so draft lines can name their invoice;
     pass "" while the invoice's id is still unminted.
+
+    Manual rates and the customer's `tax_exempt` (Q-16, recorded: D-027 cassette
+    q16_tax_exempt_manual_rates): an `exempt` or `reverse` customer is charged no manual
+    tax. An exclusive rate is skipped; an inclusive rate is backed out of the price, so a
+    10000 line at 10% inclusive bills an invoice subtotal and total of 9091 while the line
+    keeps `amount` 10000 and carries no taxes. For a taxed customer an inclusive tax's
+    `taxable_amount` and the line's `subtotal` are net of that tax (9091 of 10000).
     """
+    exempt = tax_exempt in ("exempt", "reverse")
     # A proration invoiceitem's row amount IS the line amount (recorded,
     # cassette 01: the quantity-3 debit carries amount 7 and quantity 3 —
     # floor of the whole gross, never unit x quantity).
@@ -392,8 +401,7 @@ def compute_totals(
             # apportioned amount is what `discount_amounts` carries).
             per_line_discounts[index][discount.discount_id] = share
             discountable[index] -= share
-        if amount:
-            total_discount_amounts.append({"amount": amount, "discount": discount.discount_id})
+        total_discount_amounts.append({"amount": amount, "discount": discount.discount_id})
 
     # Tax on each line's post-discount net — where a proration line's net
     # is its own amount: any coupon it carries was pre-netted into that
@@ -406,17 +414,27 @@ def compute_totals(
     taxes_by_rate: dict[str, dict[str, Any]] = {}
     exclusive_total = 0
     inclusive_total = 0
+    exempt_backout = 0
+    line_inclusive: list[int] = []
     for index, net in enumerate(tax_base):
         entries: list[dict[str, Any]] = []
+        carved = 0
         # A line's own rates override the invoice's (see `ItemLine.tax_rates`).
         for tax in line_inputs[index].tax_rates or tax_rates:
             tax_amount = _tax_entry(tax, net)
+            if exempt:
+                if tax.inclusive:
+                    exempt_backout += tax_amount
+                continue
+            taxable = net - tax_amount if tax.inclusive else net
+            if tax.inclusive:
+                carved += tax_amount
             entry = {
                 "amount": tax_amount,
                 "tax_behavior": "inclusive" if tax.inclusive else "exclusive",
                 "tax_rate_details": {"tax_rate": tax.tax_rate_id},
                 "taxability_reason": _TAXABILITY_REASON,
-                "taxable_amount": net,
+                "taxable_amount": taxable,
                 "type": "tax_rate_details",
             }
             entries.append(entry)
@@ -432,12 +450,13 @@ def compute_totals(
                 },
             )
             aggregated["amount"] += tax_amount
-            aggregated["taxable_amount"] += net
+            aggregated["taxable_amount"] += taxable
             if tax.inclusive:
                 inclusive_total += tax_amount
             else:
                 exclusive_total += tax_amount
         per_line_taxes.append(entries)
+        line_inclusive.append(carved)
 
     lines: list[dict[str, Any]] = []
     for index, line in enumerate(line_inputs):
@@ -533,12 +552,13 @@ def compute_totals(
                 },
                 "quantity": line.quantity,
                 "quantity_decimal": str(line.quantity),
-                "subtotal": amounts[index],
+                "subtotal": amounts[index] - line_inclusive[index],
                 "taxes": per_line_taxes[index],
             }
         )
 
     invoice_discount_total = sum(entry["amount"] for entry in total_discount_amounts)
+    subtotal -= exempt_backout
     return Totals(
         lines=lines,
         subtotal=subtotal,
@@ -732,6 +752,10 @@ def create_invoice(
     if sweep:
         sweep_pending_items(ctx, id_, customer_id, currency, subscription_id=subscription_id)
         row = rebuild_invoice_lines(ctx, id_)
+    elif discounts and billing_reason == "manual":
+        # A manual draft created with discounts and no lines already names each discount in
+        # its totals at amount 0 (recorded, D-027 cassette q17_invoice_tax_discount_params).
+        row = rebuild_invoice_lines(ctx, id_)
     else:
         row = _lookup.require_row(ctx, "invoices", "invoice", id_, param="invoice")
     emit_invoice_event(ctx, "invoice.created", row)
@@ -814,6 +838,13 @@ def invoice_item_line(ctx: seahaven.Ctx, item: Mapping[str, Any]) -> ItemLine:
     subscription_item_id: str | None = None
     credited_invoice: str | None = None
     credited_line_ids: tuple[str, ...] = ()
+    if not item["proration"] and item["parent"] is not None:
+        # An item tagged to a subscription (Q-54) names it on its line's
+        # `parent.invoice_item_details.subscription` (recorded, D-027 cassette
+        # q54_invoice_subscription_param).
+        tagged = _load_dict(item["parent"]).get("subscription_details")
+        if isinstance(tagged, dict) and isinstance(tagged.get("subscription"), str):
+            subscription_id = tagged["subscription"]
     if item["proration"]:
         details = _load_dict(item["parent"]).get("subscription_details")
         if isinstance(details, dict):
@@ -852,7 +883,9 @@ def invoice_item_line(ctx: seahaven.Ctx, item: Mapping[str, Any]) -> ItemLine:
         quantity=item["quantity"],
         period_start=item["period_start"],
         period_end=item["period_end"],
-        description=item["description"] or "",
+        # An item made without a description bills a line with `description: null`
+        # (recorded, D-027 cassettes q16/q17/q69/q72).
+        description=item["description"],
         invoice_item_id=item["id"],
         discountable=bool(item["discountable"]) and not bool(item["proration"]),
         proration=bool(item["proration"]),
@@ -1037,6 +1070,7 @@ def rebuild_invoice_lines(ctx: seahaven.Ctx, invoice_id: str) -> dict[str, Any]:
         tax_rates=_invoice_tax_specs(ctx, row),
         invoice_id=invoice_id,
         livemode=instance_livemode(ctx),
+        tax_exempt=row["customer_tax_exempt"],
     )
     previous_ids: dict[tuple[str, ...], str] = {}
     for line in _load_list(row["lines"]):
@@ -1307,8 +1341,7 @@ def pay_invoice(
         emit_invoice_event(ctx, "invoice.payment_action_required", _re_read(ctx, invoice_id))
         return {"outcome": "requires_action"}
     if "charge_declined" in tags:
-        code = tags["charge_declined"]
-        decline_code = tags.get("decline_code")
+        code, decline_code, decline_param = payment_intents.decline_fields(tags)
         message = payment_intents._DECLINE_MESSAGES.get((code, decline_code))
         if message is None:
             raise seahaven.WorldBug(
@@ -1344,6 +1377,7 @@ def pay_invoice(
             code=code,
             decline_code=decline_code,
             message=message,
+            param=decline_param,
             charge=charge["id"],
         )
         return {"outcome": "failed", "error": error}
@@ -1393,6 +1427,17 @@ def _schedule_next_attempt(ctx: seahaven.Ctx, invoice_id: str) -> None:
     from seahaven_stripe_world.billing import dunning
 
     row = _re_read(ctx, invoice_id)
+    if row["billing_reason"] == "subscription_create" and row["parent_subscription"] is not None:
+        parent = ctx.db.one(
+            "SELECT status FROM subscriptions WHERE id = ?", row["parent_subscription"]
+        )
+        if parent is not None and parent["status"] == "incomplete":
+            # An incomplete subscription's first invoice is never retried: live schedules no
+            # attempt after its decline (recorded, D-027 cassette d027_failed_invoice_charge).
+            ctx.db.execute(
+                "UPDATE invoices SET next_payment_attempt = NULL WHERE id = ?", invoice_id
+            )
+            return
     ctx.db.execute(
         "UPDATE invoices SET next_payment_attempt = ? WHERE id = ?",
         dunning.next_attempt_at(ctx.clock.iso(), row["attempt_count"], dunning.policy(ctx)),
@@ -1567,3 +1612,9 @@ def void_invoice(ctx: seahaven.Ctx, invoice_id: str) -> dict[str, Any]:
     fresh = _re_read(ctx, invoice_id)
     emit_invoice_event(ctx, "invoice.voided", fresh)
     return fresh
+
+
+def customer_tax_exempt(ctx: seahaven.Ctx, customer_id: str) -> str | None:
+    """The customer's `tax_exempt`, which manual rates honour (Q-16; `compute_totals`)."""
+    row = ctx.db.one("SELECT tax_exempt FROM customers WHERE id = ?", customer_id)
+    return None if row is None else row["tax_exempt"]

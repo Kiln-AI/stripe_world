@@ -196,14 +196,28 @@ def resource_missing(
     )
 
 
-def unknown_parameter(param: str) -> StripeApiError:
+#: Stripe's "Did you mean …?" suggestion, only where it is recorded for that exact operation
+#: and parameter (D-027: cassettes q71_invoice_tax_rates_unknown and
+#: q72_invoiceitem_amount_quantity). No general suggester: which name Stripe suggests is its
+#: own choice (`tax_percent` is not even a parameter of the pinned version).
+RECORDED_SUGGESTIONS: dict[tuple[str, str], str] = {
+    ("PostInvoices", "tax_rates"): "tax_percent",
+    ("PostInvoicesInvoice", "tax_rates"): "tax_percent",
+    ("PostInvoiceitems", "unit_amount"): "unit_amount_decimal",
+}
+
+
+def unknown_parameter(param: str, *, op_id: str | None = None) -> StripeApiError:
     """400: Stripe rejects unknown parameters by name, before execution.
 
     No trailing period — wire-verbatim, unlike `missing_parameter`, whose
-    period is corroborated (`gap-closure-2026-09-18.md`).
+    period is corroborated (`gap-closure-2026-09-18.md`) — except where a
+    recorded suggestion follows (`RECORDED_SUGGESTIONS`).
     """
+    suggestion = RECORDED_SUGGESTIONS.get((op_id or "", param))
+    tail = f". Did you mean {suggestion}?" if suggestion is not None else ""
     return invalid_request(
-        f"Received unknown parameter: {param}",
+        f"Received unknown parameter: {param}{tail}",
         code="parameter_unknown",
         param=param,
         pre_execution=True,
@@ -350,12 +364,17 @@ def internal(message: str) -> StripeApiError:
     return StripeApiError(500, "api_error", message)
 
 
-def stripe_tax_not_set_up(param: str) -> StripeApiError:
+def stripe_tax_not_set_up(param: str, *, livemode: bool) -> StripeApiError:
     """400: a request that turns on Stripe Tax (`automatic_tax[enabled]=true`) on this account,
-    which has no Stripe Tax: the measured B1 product-activation wording for Tax
-    (`spec/products.py`, refusal-matrix.md section A), so the parameter and the `/v1/tax/`
-    operations refuse alike (D-025, Q-17a). Real Stripe's exact wording for the parameter form
-    is UNVERIFIED."""
+    which has no head-office address (D-025, Q-17a). In test mode the wording is recorded (D-027
+    cassette d027_d025_refusals: no code, no param). Live mode keeps the measured B1
+    product-activation wording for Tax (`spec/products.py`), with the parameter named; that
+    form is UNVERIFIED for the parameter."""
+    if not livemode:
+        return invalid_request(
+            "You must have a valid head office address to enable automatic tax calculation in "
+            "test mode. Visit https://dashboard.stripe.com/test/settings/tax to update it."
+        )
     return invalid_request(
         "Your account is not set up to use Tax. Please visit https://dashboard.stripe.com/tax "
         "to get started.",

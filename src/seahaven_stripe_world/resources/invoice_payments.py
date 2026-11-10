@@ -100,16 +100,26 @@ def derive(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> list[dict[str, Any]]:
     payment = _payment_of(ctx, row, created)
     if payment is None:
         return []
+    out_of_band = payment["type"] == "payment_record"
+    # Recorded (D-027 cassette d027_invoice_fields): the out-of-band record is made when the
+    # invoice is marked paid, and it is not the invoice's default payment (that is the
+    # finalization's PaymentIntent, which live then cancels; not derived here, Q-62). The
+    # derived id keeps its finalization stamp, so ids published before D-027 are unchanged.
+    wire_created = (
+        int(stamps["paid_at"])
+        if out_of_band and stamps.get("paid_at") is not None
+        else created_unix
+    )
     return [
         {
             "id": _ids.derived_id(ctx, "inpay_", timestamp=created, material=f"{row['id']}:0"),
             "object": "invoice_payment",
             "amount_paid": row["amount_paid"],
             "amount_requested": row["amount_paid"],
-            "created": created_unix,
+            "created": wire_created,
             "currency": row["currency"],
             "invoice": row["id"],
-            "is_default": True,
+            "is_default": not out_of_band,
             "livemode": instance_livemode(ctx),
             "payment": payment,
             "status": "paid",

@@ -1,14 +1,14 @@
-created_at: '2026-11-10T01:01:25.377Z'
+created_at: '2026-11-10T01:57:58.917Z'
 description: 'Wrenfield Labs, a two-person booking and payments tool for independent
   tutors, music teachers and coaches, as a test-mode Stripe account: a hand-written
   cast of about 45 customers from a private beta through a public launch, with renewals,
   a failed payment in dunning, refunds and a dispute. Good for evals that need a small
   account whose every customer has a story.'
-file_sha256: c9607f4821cfb312bf4fd022db0fd71e8eabd3729d180199d2eee4e2e772a6b0
+file_sha256: 878781b49dc7446181ce559d163e1e5a801d02beb7ce47337d742cf3c6030b33
 format_version: 1
 id: small_co
 now: '2026-09-01T14:00:00.000Z'
 parent_id: null
-schema_hash: c4632e27a1089c26df122258743e023c3c906b907643d94f91b816269db325e8
+schema_hash: 1c0fc18d5483a53aa754d93bab18b1b3767881431fff9d7b36aec74eb73d6454
 world: seahaven_stripe_world
 world_version: 0.3.0

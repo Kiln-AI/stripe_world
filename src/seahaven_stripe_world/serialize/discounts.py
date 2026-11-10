@@ -94,8 +94,21 @@ def _discount(stored: dict[str, Any], customer: str, subscription: str | None) -
         "invoice": stored.get("invoice"),
         "invoice_item": None,
         "promotion_code": stored.get("promotion_code"),
-        "source": dict(source) if isinstance(source, dict) else {"type": "coupon", "coupon": None},
+        "source": _public_source(source),
         "start": stored["start"],
         "subscription": subscription,
         "subscription_item": None,
     }
+
+
+def _public_source(source: object) -> dict[str, object]:
+    """The stored source, naming the coupon id it was minted from even when that coupon was
+    deleted and its id reused (Q-47: the stored reference is the archived row's key)."""
+    from seahaven_stripe_world.resources.coupons import public_coupon_id
+
+    if not isinstance(source, dict):
+        return {"type": "coupon", "coupon": None}
+    public = dict(source)
+    if isinstance(public.get("coupon"), str):
+        public["coupon"] = public_coupon_id(public["coupon"])
+    return public

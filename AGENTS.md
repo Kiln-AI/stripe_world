@@ -33,12 +33,12 @@ Errors are ToolError subclasses in errors.py; the error handler is the only plac
 
 ## About this world
 
-StripeAPI is a faithful, stateful, forkable replica of Stripe's Billing and Payments core: 161
+StripeAPI is a faithful, stateful, forkable replica of Stripe's Billing and Payments core: 165
 routed operations across 27 SQLite tables behind Stripe's own eight-tool MCP surface
 (`list_available_accounts_or_orgs`, `stripe_api_search`, `stripe_api_details`, `stripe_api_read`,
 `stripe_api_write`, `get_stripe_account_info`, `manage_stripe_accounts`, `stripe_analytics`).
 Tools are addressed by `operationId` with `stripe_context` and `livemode` context parameters; on
-success a tool returns the bare Stripe object, on failure it raises an MCP tool error. Discovery covers the 123 operations the real Stripe MCP catalogues (78 routed, 45 catalogued but
+success a tool returns the bare Stripe object, on failure it raises an MCP tool error. Discovery covers the 123 operations the real Stripe MCP catalogues (82 routed, 41 catalogued but
 unrouted, which answer a product-activation or permission refusal when called); the remaining 471
 operations in spec3.json are absent on the real MCP and answer "not available" when addressed
 directly.
@@ -71,8 +71,8 @@ the code carries a comment linking to its entry there.
 - **JSON TEXT columns** are written only through `_json.dumps`, so fixture bytes are reproducible.
 - **Search** uses FTS5 external-content virtual tables with per-resource field allowlists and a
   `page`/`next_page` paginator distinct from the cursor paginator on list endpoints.
-- **Conformance** is validated by replaying 19 cassettes (committed, redacted) recorded against the
-  real Stripe API, plus schema conformance of every returned object against `spec3.min.json`. CI
+- **Conformance** is validated by replaying 42 cassettes (committed, redacted; plus 7 `probe_*` recordings with no
+  replay obligation) recorded against the real Stripe API, plus schema conformance of every returned object against `spec3.min.json`. CI
   replays only; re-recording needs a test-mode key and `api.stripe.com` egress.
 - **Fixtures.** Three ship, all frozen at `2026-09-01T14:00:00.000Z`: `empty` (the schema and the
   sandbox account, live mode), `small_co` (Wrenfield Labs, a hand-written 45-customer test-mode
@@ -92,7 +92,7 @@ the code carries a comment linking to its entry there.
 
 ## Code layout
 
-- `src/seahaven_stripe_world/dispatch/routes.py` — the 161-entry routing table. Every operation is
+- `src/seahaven_stripe_world/dispatch/routes.py` — the 165-entry routing table. Every operation is
   here; discovery filters `spec3.min.json` through it.
 - `src/seahaven_stripe_world/dispatch/resource.py` — the `ResourceSpec` engine: CRUD generation and
   cursor pagination. 76 operations are generated; 79 are hand-written.

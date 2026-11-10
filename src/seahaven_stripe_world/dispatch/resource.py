@@ -79,6 +79,10 @@ class ListFilter:
     # answers "No such customer", query-side, unlike a path id's 404. Bind
     # checks only the prefix; existence is a table read, and bind reads none.
     references: str | None = None
+    # A soft-deleted referenced row still answers the filter (an empty or filtered page, not
+    # "No such ..."): `GET /v1/promotion_codes?coupon=<deleted coupon>` lists that coupon's
+    # now-inactive codes (recorded, D-027 cassette q48_promo_list_by_deleted_coupon).
+    references_tombstones: bool = False
     # A `kind="json"` filter's accepted subfields, as body-shaped `Param`s:
     # `prices?recurring[interval]=month` is one of these.
     sub_shape: tuple[Param, ...] = ()
@@ -436,7 +440,7 @@ def _require_filter_reference(ctx: seahaven.Ctx, flt: ListFilter, value: str) ->
         )
     row = ctx.db.one(f"SELECT * FROM {parent.table} WHERE id = ?", value)
     soft = parent.delete is not None and parent.delete.mode == "soft"
-    if row is None or (soft and row["deleted"] == 1):
+    if row is None or (soft and row["deleted"] == 1 and not flt.references_tombstones):
         raise resource_missing(_display_name(parent), value, param=flt.name, status=400)
 
 

@@ -142,14 +142,16 @@ def transition(state: str, trigger: str, guard: Guard) -> Transition | None:
     return None
 
 
-#: Recorded verbatim (Phase 12 probe): the no-payment-method refusal that
-#: gates charge-automatically creation and the default trial-end path. 400,
-#: `resource_missing`, no `param`.
+#: Recorded verbatim: the no-payment-method refusal that gates charge-automatically
+#: creation and the default trial-end path. 400, `resource_missing`, no `param`. The
+#: trailing docs link is the newest recording's (D-027 cassette
+#: q51_default_incomplete_no_card, 2026-11-10); the Phase 12 recording (cassette 12) named
+#: `stripe.com/docs/billing/subscriptions/payment-methods-setting#payment-method-priority`
+#: for the same request, a declared difference scoped to that cassette.
 _NO_PAYMENT_METHOD = (
     "This customer has no attached payment source or default payment method. "
     "Please consider adding a default payment method. For more information, visit "
-    "https://stripe.com/docs/billing/subscriptions/payment-methods-setting"
-    "#payment-method-priority."
+    "https://docs.stripe.com/billing/invoices/subscription#collect-payment."
 )
 
 _CANCELED_FIELDS = "A canceled subscription can only update its cancellation_details and metadata."
@@ -252,6 +254,13 @@ def _resolve_pm(
     return _lookup.require_live_row(
         ctx, "payment_methods", "PaymentMethod", pm_id, param="payment_method"
     )
+
+
+def _add_missing_discount_entries(totals: invoicing.Totals, entries: list[dict[str, Any]]) -> None:
+    """Add the amount-0 entries for discounts `compute_totals` has not already named (it
+    names every invoice-scope discount it applied, 0 included, since D-027)."""
+    named = {entry["discount"] for entry in totals.total_discount_amounts}
+    totals.total_discount_amounts.extend(e for e in entries if e["discount"] not in named)
 
 
 def _refuse_no_payment_method() -> None:
@@ -430,9 +439,8 @@ def refuse_unredeemable_promotion_code(
     code = promo["code"]
     now = ctx.clock.iso()
     if not promo["active"]:
-        raise invalid_request(
-            f"Promotion code {code} is inactive and cannot be applied.", param=param
-        )
+        # Recorded (D-027 cassette d027_d025_refusals): no code, `param: promotion_code`.
+        raise invalid_request("This promotion code is inactive.", param="promotion_code")
     if promo["expires_at"] is not None and promo["expires_at"] <= now:
         raise invalid_request(
             f"Promotion code {code} is expired and cannot be applied.", param=param
@@ -644,8 +652,12 @@ def create_subscription(ctx: seahaven.Ctx, params: dict[str, Any]) -> dict[str, 
         _lookup.require_customer_payment_method(
             ctx, default_pm, customer["id"], param="default_payment_method"
         )
+    # Q-51: `default_incomplete` creates the subscription `incomplete` with an open,
+    # unattempted first invoice even with no card (recorded, D-027 cassette
+    # q51_default_incomplete_no_card); the default and `error_if_incomplete` still refuse.
     needs_pm = (
         collection_method == "charge_automatically"
+        and payment_behavior != "default_incomplete"
         and trial_end is None
         and default_pm is None
         and _resolve_pm(ctx, None, customer["id"]) is None
@@ -1047,6 +1059,15 @@ def _charge_first_invoice(
             decline_code=error.get("decline_code"),
             charge=error.get("charge"),
         )
+    if outcome["outcome"] == "failed":
+        # Recorded (D-027 cassette d027_failed_invoice_charge): after the first charge
+        # declines, the incomplete subscription's open invoice reads `auto_advance: true` and
+        # schedules no retry (`next_payment_attempt: null`); the customer completes it or the
+        # subscription expires.
+        ctx.db.execute(
+            "UPDATE invoices SET auto_advance = 1, next_payment_attempt = NULL WHERE id = ?",
+            invoice["id"],
+        )
     _set_latest_invoice(ctx, sub_row["id"], invoice["id"])
     _set_status(ctx, sub_row["id"], "incomplete")
 
@@ -1211,9 +1232,10 @@ def _cycle_invoice(
         invoice_discounts=applied_discounts,
         tax_rates=applied_tax,
         livemode=instance_livemode(ctx),
+        tax_exempt=invoicing.customer_tax_exempt(ctx, sub_row["customer"]),
     )
     if zero_total_discounts is not None:
-        totals.total_discount_amounts.extend(zero_total_discounts)
+        _add_missing_discount_entries(totals, zero_total_discounts)
     invoice = invoicing.create_invoice(
         ctx,
         customer_id=sub_row["customer"],
@@ -1369,14 +1391,15 @@ def _conversion_invoice(
         currency=row["currency"],
         tax_rates=_persisted_tax_specs(ctx, row),
         livemode=instance_livemode(ctx),
+        tax_exempt=invoicing.customer_tax_exempt(ctx, row["customer"]),
     )
     # The netted coupon shows as amount-0 entries (probed, round 5): the
     # credit's amount already carries it, so the per-line and invoice-level
     # discount records mark the discount without subtracting again.
     zero_entries = [{"amount": 0, "discount": spec.discount_id} for spec in discount_specs]
-    totals.total_discount_amounts.extend(zero_entries)
+    _add_missing_discount_entries(totals, zero_entries)
     for line in totals.lines[len(swept) :]:
-        if line["description"].startswith("Unused time on"):
+        if (line["description"] or "").startswith("Unused time on"):
             line["discount_amounts"].extend(zero_entries)
             line["discounts"] = sorted(spec.discount_id for spec in discount_specs)
     invoice = invoicing.create_invoice(
@@ -2248,6 +2271,7 @@ def emit_proration_side_effects(
             currency=sub_row["currency"],
             tax_rates=_persisted_tax_specs(ctx, sub_row),
             livemode=instance_livemode(ctx),
+            tax_exempt=invoicing.customer_tax_exempt(ctx, sub_row["customer"]),
         ),
         subscription_id=sub_id,
         auto_advance=sub_row["collection_method"] == "send_invoice",
@@ -2501,6 +2525,7 @@ def resume_subscription(
         invoice_discounts=_billable_discount_specs(ctx, row, at=now),
         tax_rates=_persisted_tax_specs(ctx, row),
         livemode=instance_livemode(ctx),
+        tax_exempt=invoicing.customer_tax_exempt(ctx, row["customer"]),
     )
     invoice = invoicing.create_invoice(
         ctx,

@@ -62,6 +62,7 @@ from seahaven_stripe_world.resources.payment_intents import (
     _mint_client_secret,
     _payment_method_body,
     _store,
+    decline_fields,
 )
 from seahaven_stripe_world.serialize.fields import FieldMap, presence_sets, serializer_for
 from seahaven_stripe_world.spec import spec_document
@@ -440,10 +441,10 @@ def _confirm(
         # decline_code "expired_card", not null), and the expired-card
         # envelope alone carries param "exp_month".
         decline_code = tags.get("decline_code") or code
-        message = _DECLINE_MESSAGES.get((code, tags.get("decline_code")))
+        message = _DECLINE_MESSAGES.get((code, decline_fields(tags)[1]))
         if message is None:
             raise seahaven.WorldBug(
-                f"no recorded message for decline ({code!r}, {tags.get('decline_code')!r}): "
+                f"no recorded message for decline ({code!r}, {decline_fields(tags)[1]!r}): "
                 "add the card's message to _DECLINE_MESSAGES"
             )
         pm_body = _payment_method_body(ctx, pm_row)

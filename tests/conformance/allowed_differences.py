@@ -1763,7 +1763,9 @@ ALLOWED_DIFFERENCES: list[AllowedDifference] = [
         "authority for shape here, so this world emits the required field and the "
         "pair is declared — the inverse of the usual live-only-echo entry. Its "
         "value is 0, or the amount an out-of-band pay settled (Q-43: spec3, "
-        'the amount "paid on the invoice outside of Stripe"; cassette 13 step 62\'s 4400).',
+        'the amount "paid on the invoice outside of Stripe"; cassette 13 step 62\'s 4400). '
+        "D-027 re-recorded an out-of-band pay (d027_invoice_fields step 11): live still omits "
+        "the field, so the value stays unobservable.",
         predicate=lambda recorded, replayed: (
             recorded is None
             and isinstance(replayed, int)
@@ -1824,6 +1826,291 @@ ALLOWED_DIFFERENCES: list[AllowedDifference] = [
         "marked uncollectible.",
         scenario="01_proration_half_cent",
         predicate=lambda recorded, replayed: recorded is None and _is_unix_seconds(replayed),
+    ),
+]
+
+
+def _both_month_numbers(recorded: Any, replayed: Any) -> bool:
+    return all(
+        isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 12
+        for value in (recorded, replayed)
+    )
+
+
+def _absent_here(recorded: Any, replayed: Any) -> bool:
+    """A field the live API sent that this world never emits (replayed absent or null)."""
+    return replayed is None
+
+
+# The D-027 cassettes (`q*` scenarios, recorded 2026-11-10 in a fresh sandbox; the bench's
+# QUIRKS register names each row in the scenario's name). Entries here are the generic
+# differences those recordings met first; each per-row declared difference names its row.
+ALLOWED_DIFFERENCES += [
+    AllowedDifference(
+        "**.exp_month",
+        "Token card expiries are frozen at the recorded (9, 2027) (structural entry, "
+        "billing/magic_cards.py::TOKEN_EXPIRY); the D-027 cassettes were recorded in "
+        "November, when live mints month 11. Any month number on both sides passes.",
+        predicate=_both_month_numbers,
+    ),
+    AllowedDifference(
+        "**.tax_rate_details.tax_rate",
+        "A tax amount's rate reference: freshly minted txr_ ids on both sides (the **.id "
+        "rule on the field a reference lands on).",
+        predicate=_both_prefixed_ids("txr_"),
+    ),
+    AllowedDifference(
+        "**.discounts[*]",
+        "An unexpanded discount reference: freshly minted di_ ids on both sides.",
+        predicate=_both_prefixed_ids("di_"),
+    ),
+    AllowedDifference(
+        "**.discount",
+        "A discount-amount's discount reference: freshly minted di_ ids on both sides.",
+        predicate=_both_prefixed_ids("di_"),
+    ),
+    AllowedDifference(
+        "**.promotion_code",
+        "A discount's promotion-code reference: freshly minted promo_ ids on both sides.",
+        predicate=_both_prefixed_ids("promo_"),
+    ),
+    AllowedDifference(
+        "**.discounts[*].start",
+        "A discount's start is the minting instant: the replay's frozen clock against the "
+        "recording's wall clock.",
+        predicate=_same_stamp_shape,
+    ),
+    AllowedDifference(
+        "**.outcome.network_advice_code",
+        "Network advice codes are issuer chatter this world does not model (recorded `03` "
+        "on the expired-card decline, D-027 q44); the same ruling as outcome.advice_code.",
+        predicate=_absent_here,
+    ),
+    AllowedDifference(
+        "**.last_payment_error.network_advice_code",
+        "`last_payment_error`'s network chatter (recorded `03` on the expired-card decline, "
+        "D-027 q44), omitted here like the other network codes.",
+        predicate=_absent_here,
+    ),
+    AllowedDifference(
+        "**.intended_submission_method",
+        "Not in the pinned spec3 (`2026-08-26.dahlia` has no `dispute.intended_submission_"
+        "method`); live sends it (`prefer_manual`, D-027 q21). The spec is the authority for "
+        "shapes, so this world omits it.",
+        predicate=_absent_here,
+    ),
+    AllowedDifference(
+        "**.evidence_details.submission_method",
+        "Not in the pinned spec3's `dispute_evidence_details`; live sends it "
+        "(`not_submitted` / `manual`, D-027 q21). Omitted; the behaviour it reports "
+        "(submit:false stages without submitting) is modelled through `submission_count`.",
+        predicate=_absent_here,
+    ),
+    AllowedDifference(
+        "**.evidence.appeal",
+        "Not in the pinned spec3's `dispute_evidence`; live sends `appeal: null` (D-027 q21). "
+        "Omitted.",
+        predicate=_absent_here,
+    ),
+]
+
+
+_NO_SUBSCRIPTION_FOR_CUSTOMER = re.compile(
+    r"^Customer cus_[A-Za-z0-9]+ does not have a subscription with ID sub_[A-Za-z0-9]+$"
+)
+_PREVIEW_URL = re.compile(r"^/v1/invoices/upcoming_in_[A-Za-z0-9]+/lines$")
+_LINK_ITEMS_URL = re.compile(r"^/v1/payment_links/plink_[A-Za-z0-9]+/line_items$")
+_BUY_URL = re.compile(r"^https://buy\.stripe\.com/(?:test_)?[A-Za-z0-9]+$")
+_TAX_TEST_MODE = (
+    "You must have a valid head office address to enable automatic tax calculation in test "
+    "mode. Visit https://dashboard.stripe.com/test/settings/tax to update it."
+)
+_TAX_LIVE_MODE = (
+    "Your account is not set up to use Tax. Please visit https://dashboard.stripe.com/tax to "
+    "get started."
+)
+_NO_PM_OLD = (
+    "This customer has no attached payment source or default payment method. Please consider "
+    "adding a default payment method. For more information, visit "
+    "https://stripe.com/docs/billing/subscriptions/payment-methods-setting"
+    "#payment-method-priority."
+)
+_NO_PM_NEW = (
+    "This customer has no attached payment source or default payment method. Please consider "
+    "adding a default payment method. For more information, visit "
+    "https://docs.stripe.com/billing/invoices/subscription#collect-payment."
+)
+
+
+def _both_match(pattern: re.Pattern[str]) -> Callable[[Any, Any], bool]:
+    def check(recorded: Any, replayed: Any) -> bool:
+        return (
+            isinstance(recorded, str)
+            and isinstance(replayed, str)
+            and bool(pattern.fullmatch(recorded))
+            and bool(pattern.fullmatch(replayed))
+        )
+
+    return check
+
+
+def _invoice_payments_modulo_q62(recorded: Any, replayed: Any) -> bool:
+    """An invoice-payments page where live's PaymentIntent-backed entries are this world's
+    charge-backed ones (Q-62: invoice charges carry no PaymentIntent here), and live's
+    canceled default PaymentIntent of an out-of-band invoice is not derived. Every other field
+    of every remaining pair must agree."""
+    if not isinstance(recorded, list) or not isinstance(replayed, list):
+        return False
+    kept = [item for item in recorded if item.get("status") != "canceled"]
+    if len(kept) != len(replayed):
+        return False
+    for live, here in zip(kept, replayed, strict=True):
+        for key in ("amount_paid", "amount_requested", "currency", "is_default", "status"):
+            if live.get(key) != here.get(key):
+                return False
+        pair = (live["payment"]["type"], here["payment"]["type"])
+        if pair not in (("payment_intent", "charge"), ("payment_record", "payment_record")):
+            return False
+    return True
+
+
+# The D-027 declared differences, each naming the QUIRKS row (bench register) it stands for.
+ALLOWED_DIFFERENCES += [
+    AllowedDifference(
+        "**.discount.start",
+        "An expanded discount's start is its minting instant: frozen clock against wall clock.",
+        predicate=_same_stamp_shape,
+    ),
+    AllowedDifference(
+        "body.evidence_details.has_evidence",
+        "QUIRKS Q-22: live prefills `evidence.customer_name`/`customer_email_address` from the "
+        "customer when the dispute opens, so any later evidence update reads has_evidence true; "
+        "this world opens disputes with empty evidence (declared since Phase 9).",
+        scenario="d027_dispute_file_evidence",
+        predicate=lambda recorded, replayed: recorded is True and replayed is False,
+    ),
+    AllowedDifference(
+        "body.error.message",
+        "Q-17a: live's automatic-tax refusal is recorded in test mode only; this replay "
+        "instance is live mode, where the world keeps the B1 Tax wording (unrecorded).",
+        scenario="d027_d025_refusals",
+        predicate=lambda recorded, replayed: (
+            (recorded, replayed) == (_TAX_TEST_MODE, _TAX_LIVE_MODE)
+        ),
+    ),
+    AllowedDifference(
+        "body.error.param",
+        "Q-17a, the same live-mode wording: it names `automatic_tax[enabled]`; the recorded "
+        "test-mode refusal names no param.",
+        scenario="d027_d025_refusals",
+        predicate=lambda recorded, replayed: (
+            recorded is None and replayed == "automatic_tax[enabled]"
+        ),
+    ),
+    AllowedDifference(
+        "body.error.message",
+        "Q-54: the recorded refusal of another customer's subscription names both ids, which "
+        "are minted per run.",
+        predicate=_both_match(_NO_SUBSCRIPTION_FOR_CUSTOMER),
+    ),
+    AllowedDifference(
+        "body.data[*].payment_intent",
+        "QUIRKS Q-62: an invoice's charge carries no PaymentIntent here.",
+        scenario="d027_failed_invoice_charge",
+        predicate=lambda recorded, replayed: (
+            isinstance(recorded, str) and recorded.startswith("pi_") and replayed is None
+        ),
+    ),
+    AllowedDifference(
+        "body.currency",
+        "QUIRKS Q-77 (D-027): live stamps `customer.currency` when the customer is first "
+        "billed (here: a subscription create whose charge declined); this world stamps it only "
+        "for a nonzero balance.",
+        scenario="d027_failed_invoice_charge",
+        predicate=lambda recorded, replayed: recorded == "usd" and replayed is None,
+    ),
+    AllowedDifference(
+        "body.data",
+        "QUIRKS Q-62: invoice payments are derived from the invoice and its charge; live's "
+        "PaymentIntent-backed payment is this world's charge-backed one, and the default "
+        "PaymentIntent live cancels when an invoice is paid out of band is not derived.",
+        scenario="d027_invoice_fields",
+        predicate=_invoice_payments_modulo_q62,
+    ),
+    AllowedDifference(
+        "body.latest_invoice.payments",
+        "QUIRKS Q-62: `invoice.payments` is never serialized here (an open invoice's default "
+        "PaymentIntent does not exist); live expands it under expand[]=latest_invoice.payments.",
+        scenario="q51_default_incomplete_no_card",
+        predicate=_absent_here,
+    ),
+    AllowedDifference(
+        "**.lines.data[*].invoice",
+        "A preview line names its preview: freshly minted upcoming_in_ ids on both sides.",
+        predicate=_both_prefixed_ids("upcoming_in_"),
+    ),
+    AllowedDifference(
+        "**.lines.url",
+        "A preview's lines URL embeds its upcoming_in_ id.",
+        predicate=_both_match(_PREVIEW_URL),
+    ),
+    AllowedDifference(
+        "**.subscription_proration_date",
+        "The proration instant is the call's: frozen clock against wall clock.",
+        predicate=_same_stamp_shape,
+    ),
+    AllowedDifference(
+        "**.url",
+        "A payment link's URL is an opaque token per link (recorded `test_` + 23 characters "
+        "in test mode); the replay instance is live mode, so it carries no `test_`.",
+        predicate=_both_match(_BUY_URL),
+    ),
+    AllowedDifference(
+        "body.url",
+        "A payment link's line-items list URL embeds the link's plink_ id.",
+        predicate=_both_match(_LINK_ITEMS_URL),
+    ),
+    AllowedDifference(
+        "**.subscription_data.invoice_settings.*",
+        "Not in the pinned spec3 (`payment_links_resource_subscription_data_invoice_settings` "
+        "has only `issuer`); live also sends account_tax_ids, custom_fields, description and "
+        "footer as null (D-027 d027_payment_links). Omitted.",
+        predicate=lambda recorded, replayed: recorded is None and replayed is None,
+    ),
+    AllowedDifference(
+        "body.error.message",
+        "The no-payment-method refusal's docs link changed between the Phase 12 recording "
+        "(cassette 12) and the D-027 recording (q51_default_incomplete_no_card, the same "
+        "request); this world answers the newest.",
+        scenario="12_subscriptions",
+        predicate=lambda recorded, replayed: (recorded, replayed) == (_NO_PM_OLD, _NO_PM_NEW),
+    ),
+    # QUIRKS Q-64 (declared, could not be probed): the recording sandbox has no external bank
+    # account and its own cumulative balance; a blank world has neither history nor that limit.
+    AllowedDifference(
+        "body.available",
+        "QUIRKS Q-64: the sandbox's balance is its whole history (other recordings included); "
+        "a blank instance's is this scenario's alone.",
+        scenario="q64_payout_filter",
+    ),
+    AllowedDifference(
+        "body.pending",
+        "QUIRKS Q-64: the same cumulative sandbox balance.",
+        scenario="q64_payout_filter",
+    ),
+    AllowedDifference(
+        "body.refund_and_dispute_prefunding",
+        "QUIRKS Q-64: live's prefunding sub-balance (zero) beside the same cumulative balance; "
+        "this world omits the optional field.",
+        scenario="q64_payout_filter",
+        predicate=_absent_here,
+    ),
+    AllowedDifference(
+        "body.error",
+        "QUIRKS Q-64/Q-37: live refuses a manual payout because the sandbox has no external "
+        "account in usd (none can be added by API on one's own account); this world has an "
+        "implicit bank account and refuses on the balance instead.",
+        scenario="q64_payout_filter",
     ),
 ]
 
@@ -2045,10 +2332,11 @@ STRUCTURAL_DIFFERENCES: list[str] = [
     "this round. Dispatching it is an honest WorldBug naming the op_id, the "
     "same mid-build honesty every unwired route answers with. "
     "`/v1/invoices/create_preview` is wired since D-025: a dry run of the "
-    "billing engine inside a rolled-back savepoint (`billing_reason: "
-    "upcoming` is answered, never stored); no preview is recorded, so its "
-    "shape is spec3's and its `il_tmp_` line ids and `invoice_upcoming_none` "
-    "wording are unprobed.",
+    "billing engine inside a rolled-back savepoint, reshaped as recorded in "
+    "D-027 cassette d027_invoice_preview (`upcoming_in_`/`il_tmp_` ids, "
+    "`billing_reason`, null auto-finalize and delivery stamps, the proration "
+    "date, a customer alone refused). Still unrecorded: the "
+    "`invoice_upcoming_none` 404 for a subscription with nothing upcoming.",
     "The invoiceitem create surface prices an item by `amount` or a "
     "whole-unit `unit_amount_decimal` (with `currency`), `pricing.price` or "
     "`price_data`, and takes `subscription` (D-025); `discounts`, "
@@ -2057,6 +2345,7 @@ STRUCTURAL_DIFFERENCES: list[str] = [
     "mechanism, whose one-off price mint is reproduced). The invoice "
     "create/update surface likewise cuts the Connect/shipping/rendering/"
     "custom-fields/`from_invoice`/`automatic_tax`/"
+    "(rendering is settable on update since D-027, Q-69)/"
     "`automatically_finalizes_at`-parameter family, and `/pay` cuts "
     "`mandate`/`off_session`/`source`/`payment_method` — this world's pay "
     "resolves the recorded default-method chain (subscription default, "
@@ -2079,7 +2368,12 @@ STRUCTURAL_DIFFERENCES: list[str] = [
     "field-update-on-finalized family \"Finalized invoices can't be updated "
     'in this way" — `invoice_not_editable` survives only on the line '
     "endpoints' refusal, and `status_transition_invalid` nowhere. "
-    "`metadata` updates succeed on any status (recorded on paid).",
+    "`metadata` updates succeed on any status (recorded on paid); an open "
+    "invoice also takes `default_payment_method`, `auto_advance`, "
+    "`statement_descriptor` and `rendering`, and refuses the rest with the "
+    "per-field messages D-027 recorded (q69_open_invoice_updates), including "
+    "`custom_fields`/`account_tax_ids`/`shipping_details`, which a draft still "
+    "refuses as unknown parameters (cut).",
     "Deleting a draft invoice does NOT release its swept invoice items "
     "back to pending (recorded, cassette 13 steps 23-24 and 62-63 — "
     "correcting billing_engine §2): they stay attached to the dead "

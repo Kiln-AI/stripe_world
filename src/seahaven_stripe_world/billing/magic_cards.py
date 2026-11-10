@@ -171,6 +171,9 @@ _TOKENS = {
     "tok_jcb": "3566002020360505",
     "tok_unionpay": "6200000000000005",
     "tok_visa_chargeDeclined": "4000000000000002",
+    # The attachable decline's token (recorded: attaches, and the subscription's first
+    # charge then declines; D-027 cassette d027_failed_invoice_charge).
+    "tok_chargeCustomerFail": "4000000000000341",
     "tok_visa_chargeDeclinedInsufficientFunds": "4000000000009995",
     "tok_visa_chargeDeclinedLostCard": "4000000000009987",
     "tok_visa_chargeDeclinedStolenCard": "4000000000009979",

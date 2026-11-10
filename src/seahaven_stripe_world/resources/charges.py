@@ -243,10 +243,18 @@ _OUTCOME_APPROVED: dict[str, object] = {
 }
 
 
+#: The seller message of a decline whose issuer named its decline code: recorded for
+#: `expired_card` (D-027, cassette q44_expired_card_decline). Every other decline keeps the
+#: bank-silent message probed on `generic_decline` (Phase 8); no other code is recorded.
+_SELLER_MESSAGES = {
+    "expired_card": "The bank returned the decline code `expired_card`.",
+}
+
+
 def outcome_declined(decline_code: str) -> dict[str, object]:
     """The recorded shape of a declined charge's outcome: `reason` carries the
     decline code and the seller message is the bank-silent one (probed on
-    `generic_decline`, Phase 8)."""
+    `generic_decline`, Phase 8) unless `_SELLER_MESSAGES` records another."""
     return {
         "advice_code": None,
         "network_advice_code": None,
@@ -254,7 +262,9 @@ def outcome_declined(decline_code: str) -> dict[str, object]:
         "network_status": "declined_by_network",
         "reason": decline_code,
         "risk_level": "normal",
-        "seller_message": "The bank did not return any further details with this decline.",
+        "seller_message": _SELLER_MESSAGES.get(
+            decline_code, "The bank did not return any further details with this decline."
+        ),
         "type": "issuer_declined",
     }
 

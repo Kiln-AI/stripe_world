@@ -7,10 +7,11 @@ the dahlia request surface minus the scope-boundary cuts (`cash_balance`,
 `tax`, `tax_id_data`, `test_clock`, `source`, and the half-modelled
 `payment_method`-at-create convenience, which the payment-intents phase owns);
 nested objects serialize with every key present and update per leaf — a
-`shipping: {}` update is a no-op, probed; and a nonzero `balance` stamps
-`currency` with the account default, probed (the sandbox account's default is
-`cad`; this world's single account defaults to `usd` until the account object
-lands — declared structural difference).
+`shipping: {}` update is a no-op, probed — except `address`, which an update
+replaces whole (recorded, D-027 cassette q55_address_line2_unset; QUIRKS Q-76);
+and a nonzero `balance` stamps `currency` with the account default, probed (the
+sandbox account's default is `cad`; this world's single account defaults to `usd`
+until the account object lands — declared structural difference).
 """
 
 import re
@@ -95,11 +96,24 @@ def _merge_canonical(current_text: str | None, update: dict | None, canonical) -
     return _json.dumps(canonical(merged))
 
 
+def _replace_address(update: dict | None, current_text: str | None) -> str | None:
+    """Q-55 / Q-76: an `address` update *replaces* the whole hash; every subfield not sent
+    reads back null, and a subfield sent as `""` reads back `""` (recorded, D-027 cassette
+    q55_address_line2_unset: `{line2: ""}` on a full address leaves `{line1: null, line2: "",
+    city: null, ...}`). The binder hands a sent `""` over as None (its unset spelling), so a
+    key that is present with None is the empty string. `shipping.address` keeps the leaf merge:
+    it was not probed."""
+    if update is None:
+        return current_text
+    return _json.dumps(
+        _canonical_address({key: ("" if value is None else value) for key, value in update.items()})
+    )
+
+
 # --- the create/update body (the dahlia request surface minus scope cuts)
 
-# Q-55: an optional address field posted as `""` clears it (Stripe's empty-string unset, the
-# convention `description` and `invoice_settings[footer]` already follow here); the merge then
-# writes the key null.
+# Q-55: an optional address field may be posted as `""` (recorded: accepted, and it reads back
+# `""`; `_replace_address`).
 _ADDRESS_BODY = tuple(
     Param(name=key, kind="string", max_length=5_000, unset_with_empty_string=True)
     for key in _ADDRESS_KEYS
@@ -374,9 +388,7 @@ def _before_update(ctx: seahaven.Ctx, req: Request, sets: dict[str, object]) -> 
     if "invoice_prefix" in sets:
         _reject_taken_prefix(ctx, str(sets["invoice_prefix"]), own_id=req.path_params["customer"])
     if "address" in sets:
-        sets["address"] = _merge_canonical(
-            row["address"], req.params.get("address"), _canonical_address
-        )
+        sets["address"] = _replace_address(req.params.get("address"), row["address"])
     if "shipping" in sets:
         sets["shipping"] = _merge_canonical(
             row["shipping"], req.params.get("shipping"), _canonical_shipping

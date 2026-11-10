@@ -137,7 +137,10 @@ def test_q71_invoice_tax_rates_is_an_unknown_parameter(
         path, params = f"/v1/invoices/{draft['id']}", {"tax_rates": [txr]}
     with pytest.raises(StripeToolError) as exc_info:
         call(instance, "POST", path, params)
-    assert error_of(exc_info)["message"] == "Received unknown parameter: tax_rates"
+    # With the suggestion recorded for exactly this case (D-027 cassette q71).
+    assert error_of(exc_info)["message"] == (
+        "Received unknown parameter: tax_rates. Did you mean tax_percent?"
+    )
 
 
 def test_q71_an_unknown_default_tax_rate_refuses(instance: seahaven.Instance) -> None:
@@ -341,7 +344,7 @@ def test_q19_a_deleted_coupons_codes_go_inactive_and_free_their_text(
     assert events[0]["data"]["previous_attributes"] == {"active": True}
     coupon(instance, "LEAKY2", percent_off=10)
     assert promo(instance, "LEAKY2", "LEAKY")["active"] is True
-    with pytest.raises(StripeToolError, match="cannot be reactivated"):
+    with pytest.raises(StripeToolError, match="can't be reactivated"):
         call(instance, "POST", f"/v1/promotion_codes/{code['id']}", {"active": True})
 
 
@@ -387,9 +390,10 @@ def test_q18_the_codes_restrictions_refuse(instance: seahaven.Instance) -> None:
     coupon(instance, "R", percent_off=10)
     theirs = promo(instance, "R", "THEIRS", customer=other)
     inactive = promo(instance, "R", "OFF", active=False)
-    for code, message in (
-        (theirs, "cannot be redeemed by this customer"),
-        (inactive, "is inactive"),
+    for code, message, param in (
+        (theirs, "cannot be redeemed by this customer", "discounts[0][promotion_code]"),
+        # Recorded (D-027 cassette d027_d025_refusals); the other refusals are unrecorded.
+        (inactive, "This promotion code is inactive", "promotion_code"),
     ):
         with pytest.raises(StripeToolError, match=message) as exc_info:
             call(
@@ -402,7 +406,7 @@ def test_q18_the_codes_restrictions_refuse(instance: seahaven.Instance) -> None:
                     "discounts": [{"promotion_code": code["id"]}],
                 },
             )
-        assert error_of(exc_info)["param"] == "discounts[0][promotion_code]"
+        assert error_of(exc_info)["param"] == param
     with pytest.raises(StripeToolError, match="You may only specify one of these parameters"):
         call(
             instance,
@@ -589,7 +593,8 @@ def test_q54_the_subscription_must_be_the_customers(instance: seahaven.Instance)
     )
     with pytest.raises(StripeToolError, match="does not belong to customer"):
         call(instance, "POST", "/v1/invoices", {"customer": cus, "subscription": sub["id"]})
-    with pytest.raises(StripeToolError, match="does not belong to customer"):
+    # Recorded (D-027 cassette d027_d025_refusals).
+    with pytest.raises(StripeToolError, match="does not have a subscription with ID"):
         pending_item(instance, cus, subscription=sub["id"])
 
 
@@ -650,7 +655,7 @@ def test_q17j_the_pricing_sources_are_exclusive(instance: seahaven.Instance) -> 
     with pytest.raises(StripeToolError, match=r"Missing required param: amount\."):
         call(instance, "POST", "/v1/invoiceitems", {"customer": cus, "currency": "usd"})
     recurring = monthly_price(instance)
-    with pytest.raises(StripeToolError, match="one-time price"):
+    with pytest.raises(StripeToolError, match="only accepts prices with `type=one_time`"):
         call(
             instance, "POST", "/v1/invoiceitems", {"customer": cus, "pricing": {"price": recurring}}
         )
@@ -666,7 +671,9 @@ def test_q55_an_empty_address_line_clears_it(instance: seahaven.Instance) -> Non
         "/v1/customers",
         {"name": "Addr", "address": {"line1": "1 Main St", "line2": "Suite 4", "city": "Denver"}},
     )["id"]
+    # Recorded (D-027 cassette q55): the update replaces the whole address, and `""` reads
+    # back as `""` (QUIRKS Q-55/Q-76).
     body = call(instance, "POST", f"/v1/customers/{cus}", {"address": {"line2": ""}})
-    assert body["address"]["line2"] is None
-    assert body["address"]["line1"] == "1 Main St"
-    assert body["address"]["city"] == "Denver"
+    assert body["address"]["line2"] == ""
+    assert body["address"]["line1"] is None
+    assert body["address"]["city"] is None

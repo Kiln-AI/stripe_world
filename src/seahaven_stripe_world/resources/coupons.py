@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 import seahaven
 
-from seahaven_stripe_world import _ids, _json, _time
+from seahaven_stripe_world import _ids, _json, _seq, _time
 from seahaven_stripe_world.dispatch.params import Param, ParamSpec
 from seahaven_stripe_world.dispatch.resource import (
     DeleteSpec,
@@ -149,7 +149,15 @@ FIELDS = FieldMap(
     omit_when_none=omit_when_none,
 )
 
-_serialize = serializer_for(FIELDS)
+_serialize_row = serializer_for(FIELDS)
+
+
+def _serialize(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> dict[str, Any]:
+    """An archived coupon (Q-47) answers with the id it was created under."""
+    body = _serialize_row(ctx, row)
+    if isinstance(body.get("id"), str):
+        body["id"] = public_coupon_id(body["id"])
+    return body
 
 
 def _mint(ctx: seahaven.Ctx, supplied: str | None) -> str:
@@ -212,7 +220,12 @@ def _before_create(ctx: seahaven.Ctx, req: Request, cols: dict[str, Any]) -> dic
                 pre_execution=True,
             )
     supplied = params.get("id")
-    if supplied is not None and ctx.db.one("SELECT id FROM coupons WHERE id = ?", supplied):
+    holder = (
+        ctx.db.one("SELECT id, deleted FROM coupons WHERE id = ?", supplied)
+        if supplied is not None
+        else None
+    )
+    if holder is not None and not holder["deleted"]:
         # Probed verbatim: `resource_already_exists`, no param.
         raise invalid_request(
             "Coupon already exists.",
@@ -234,6 +247,9 @@ def _before_create(ctx: seahaven.Ctx, req: Request, cols: dict[str, Any]) -> dic
     for key in ("applies_to", "currency_options"):
         if params.get(key) is not None:
             cols[key] = _json.dumps(params[key])
+    if holder is not None:
+        # Every refusal above has run: only now may the deleted holder move aside.
+        _archive_deleted(ctx, holder["id"])
     return cols
 
 
@@ -247,6 +263,77 @@ def _before_update(ctx: seahaven.Ctx, req: Request, sets: dict[str, Any]) -> dic
             req.params.get("currency_options") or {},
         )
     return sets
+
+
+#: Marks an archived coupon row's internal key: `<id><mark><n>`. The mark is outside the
+#: coupon id alphabet, so no request can name an archived row.
+_ARCHIVE_MARK = "\x1fdeleted:"
+
+
+def public_coupon_id(stored: str) -> str:
+    """The id a stored coupon reference answers with: an archived row's key names the
+    coupon id it was created under (Q-47)."""
+    return stored.split(_ARCHIVE_MARK, 1)[0]
+
+
+def _archive_deleted(ctx: seahaven.Ctx, coupon_id: str) -> None:
+    """Q-47: a deleted coupon's id is reusable (recorded, D-027 cassette
+    q47_coupon_id_reuse_after_delete: create, delete, create the same id → 200, a fresh
+    coupon). The tombstone moves to an internal key, and the promotion codes made for it
+    follow it, so they stay inactive and unreactivatable (Q-19) and keep naming the old id
+    (`promotion_codes._promotion_wrapper`). Discounts that recorded the id in JSON keep the bare
+    id, which now resolves to the new coupon (unrecorded). Foreign keys are immediate, so
+    the copy is written before the codes move and the original is removed last."""
+    count = ctx.db.one(
+        "SELECT COUNT(*) AS n FROM coupons WHERE id LIKE ? ESCAPE '!'",
+        coupon_id.replace("!", "!!").replace("%", "!%").replace("_", "!_") + _ARCHIVE_MARK + "%",
+    )
+    archive_id = f"{coupon_id}{_ARCHIVE_MARK}{(count['n'] if count else 0) + 1}"
+    held = ctx.db.one("SELECT * FROM coupons WHERE id = ?", coupon_id)
+    if held is None:
+        raise seahaven.WorldBug(f"coupon {coupon_id!r} vanished while being archived")
+    row = dict(held)
+    row["id"] = archive_id
+    row["x_seq"] = _seq.next_seq(ctx, "coupons")
+    columns = ", ".join(row)
+    marks = ", ".join("?" for _ in row)
+    ctx.db.execute(f"INSERT INTO coupons ({columns}) VALUES ({marks})", *row.values())
+    ctx.db.execute("UPDATE promotion_codes SET coupon = ? WHERE coupon = ?", archive_id, coupon_id)
+    # Discounts minted from the deleted coupon keep its terms (Stripe: deleting a coupon does
+    # not affect discounts already applied), so their stored source follows the archive.
+    for table, column in _DISCOUNT_COLUMNS:
+        for held in ctx.db.rows(
+            f"SELECT id, {column} AS stored FROM {table} WHERE {column} LIKE ?",
+            f"%{_json.dumps(coupon_id)}%",
+        ):
+            loaded = _json.loads(held["stored"])
+            moved = _repoint(loaded, coupon_id, archive_id)
+            if moved != loaded:
+                ctx.db.execute(
+                    f"UPDATE {table} SET {column} = ? WHERE id = ?", _json.dumps(moved), held["id"]
+                )
+    ctx.db.execute("DELETE FROM coupons WHERE id = ?", coupon_id)
+
+
+#: Where a discount object (with its `source.coupon`) is stored inline.
+_DISCOUNT_COLUMNS = (
+    ("customers", "discount"),
+    ("subscriptions", "discounts"),
+    ("subscription_items", "discounts"),
+    ("invoices", "discounts"),
+    ("invoiceitems", "discounts"),
+)
+
+
+def _repoint(stored: Any, coupon_id: str, archive_id: str) -> Any:
+    """`stored` with every discount object minted from `coupon_id` naming `archive_id`."""
+    if isinstance(stored, list):
+        return [_repoint(item, coupon_id, archive_id) for item in stored]
+    if isinstance(stored, dict):
+        source = stored.get("source")
+        if isinstance(source, dict) and source.get("coupon") == coupon_id:
+            return {**stored, "source": {**source, "coupon": archive_id}}
+    return stored
 
 
 def _archive_promotion_codes(ctx: seahaven.Ctx, coupon: Mapping[str, Any]) -> None:

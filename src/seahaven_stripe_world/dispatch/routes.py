@@ -1,4 +1,4 @@
-"""The routing table: the 161-operation scope of this world. Data, not code.
+"""The routing table: the 165-operation scope of this world. Data, not code.
 
 Every entry's `(method, pattern)` matches the pinned spec3.json verbatim,
 placeholder names included, and the spec pipeline validates that on every
@@ -31,6 +31,7 @@ from seahaven_stripe_world.resources import (
     balance,
     balance_transactions,
     charges,
+    connect,
     coupons,
     credit_notes,
     customer_balance_transactions,
@@ -846,6 +847,44 @@ ALL: Final[tuple[Route, ...]] = (
         envelope="object",
         params=invoices.INVOICE_VOID,
         handler=invoices.void,
+    ),
+    # Connect reads — the four a non-platform account answers (QUIRKS Q-04e, D-027):
+    # empty lists and "No such transfer" (recorded); `connect.py`.
+    Route(
+        method="GET",
+        pattern="/v1/accounts",
+        op_id="GetAccounts",
+        response_object="account",
+        envelope="list",
+        params=connect.ACCOUNTS_LIST,
+        handler=connect.list_accounts,
+    ),
+    Route(
+        method="GET",
+        pattern="/v1/application_fees",
+        op_id="GetApplicationFees",
+        response_object="application_fee",
+        envelope="list",
+        params=connect.APPLICATION_FEES_LIST,
+        handler=connect.list_application_fees,
+    ),
+    Route(
+        method="GET",
+        pattern="/v1/transfers",
+        op_id="GetTransfers",
+        response_object="transfer",
+        envelope="list",
+        params=connect.TRANSFERS_LIST,
+        handler=connect.list_transfers,
+    ),
+    Route(
+        method="GET",
+        pattern="/v1/transfers/{transfer}",
+        op_id="GetTransfersTransfer",
+        response_object="transfer",
+        envelope="object",
+        params=connect.TRANSFER_RETRIEVE,
+        handler=connect.retrieve_transfer,
     ),
     # payment_links — the five operations the real MCP catalogues (QUIRKS Q-04a, D-025).
     # Create and update write the link and its line items together (hand-written); list,

@@ -107,16 +107,17 @@ def test_a_negative_item_defaults_non_discountable(instance, customer) -> None:
 
 
 def test_quantity_multiplies_on_create_and_the_sweep(instance, customer) -> None:
-    """The row's `amount` is the unit amount; the swept line bills unit x
-    quantity (the manager-confirmed arithmetic for the quantity parameter)."""
+    """A `unit_amount_decimal` item with a quantity reads back its total as `amount`, and the
+    swept line bills unit x quantity (recorded, D-027 cassette q72_invoiceitem_amount_quantity;
+    `amount` with `quantity` is refused there, QUIRKS Q-72)."""
     one = call(
         instance,
         "POST",
         "/v1/invoiceitems",
-        {"customer": customer, "amount": 500, "currency": "usd", "quantity": 3},
+        {"customer": customer, "unit_amount_decimal": "500", "currency": "usd", "quantity": 3},
     )
     assert one["quantity"] == 3
-    assert one["amount"] == 500
+    assert one["amount"] == 1500
     invoice = call(
         instance,
         "POST",

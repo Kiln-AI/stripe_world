@@ -1,4 +1,4 @@
-"""The routing table's invariants: the 161 count is the scope tripwire, and the
+"""The routing table's invariants: the 165 count is the scope tripwire, and the
 table is the single source of which operations exist anywhere in this world
 (architecture.md §3.1).
 """
@@ -21,10 +21,11 @@ def route_keys(table: tuple[routes.Route, ...]) -> set[tuple[str, str]]:
     return {(route.method, route.pattern) for route in table}
 
 
-def test_route_count_is_161() -> None:
+def test_route_count_is_165() -> None:
     """The scope-drift tripwire: 155 after search landed (§3.3), 161 after D-025 routed
-    the five Payment Links operations and the invoice payments list."""
-    assert len(routes.ALL) == 161
+    the five Payment Links operations and the invoice payments list, 165 after D-027 routed
+    the four Connect reads a non-platform account answers (QUIRKS Q-04e)."""
+    assert len(routes.ALL) == 165
 
 
 def test_method_pattern_pairs_are_unique() -> None:

@@ -255,10 +255,11 @@ def test_stoplisted_refs_nested_in_union_members_are_recursed() -> None:
 
 def test_stoplisted_schemas_leave_the_closure() -> None:
     schemas = build(synthetic_spec()).spec3_min["components"]["schemas"]
-    # `account` is in TOOL_OUTPUT_SCHEMAS, so it re-enters via the seed pass
-    # even though it is stoplisted for reference resolution (architecture §7).
-    assert "account" in schemas
-    for name in ("transfer", "reserve_transaction", "customer_tax"):
+    # `account` and `transfer` are in TOOL_OUTPUT_SCHEMAS (the second since D-027 routed the
+    # Connect reads), so they re-enter via the seed pass even though they are stoplisted for
+    # reference resolution (architecture §7).
+    assert "account" in schemas and "transfer" in schemas
+    for name in ("reserve_transaction", "customer_tax"):
         assert name not in schemas
 
 

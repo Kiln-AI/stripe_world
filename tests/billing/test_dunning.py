@@ -171,12 +171,17 @@ def _open_declining_invoice(instance: seahaven.Instance) -> str:
     return sub["latest_invoice"]
 
 
-def test_a_failed_attempt_counts_one_and_schedules_the_retry(instance: seahaven.Instance) -> None:
+def test_a_failed_first_attempt_counts_one_and_schedules_no_retry(
+    instance: seahaven.Instance,
+) -> None:
     invoice_id = _open_declining_invoice(instance)
     row = one_row(instance, "SELECT * FROM invoices WHERE id = ?", invoice_id)
     assert row["attempted"] == 1
     assert row["attempt_count"] == 1  # the first attempt, however made
-    assert row["next_payment_attempt"] is not None
+    # An incomplete subscription's first invoice schedules no retry (recorded, D-027 cassette
+    # d027_failed_invoice_charge); a renewal's decline does (`_renewal_declined` in
+    # test_delinquent).
+    assert row["next_payment_attempt"] is None
     assert row["status"] == "open"
 
 

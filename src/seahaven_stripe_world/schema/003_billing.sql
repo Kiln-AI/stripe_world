@@ -134,6 +134,9 @@ CREATE TABLE invoices (
     period_start                     TEXT NOT NULL,
     post_payment_credit_notes_amount INTEGER NOT NULL DEFAULT 0,
     pre_payment_credit_notes_amount  INTEGER NOT NULL DEFAULT 0,
+    -- The caller-set `rendering` (D-027 Q-69: settable on a draft and on an open invoice);
+    -- NULL serializes as null, the account-default ruling in resources/invoices.py.
+    rendering                        TEXT CHECK (rendering IS NULL OR (json_valid(rendering) AND json_type(rendering) = 'object')),
     starting_balance                 INTEGER NOT NULL DEFAULT 0,
     statement_descriptor             TEXT,
     status                           TEXT CHECK (status IS NULL OR status IN ('draft', 'open', 'paid', 'uncollectible', 'void')),

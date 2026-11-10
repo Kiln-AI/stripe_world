@@ -1,11 +1,11 @@
-created_at: '2026-11-10T01:01:24.791Z'
+created_at: '2026-11-10T01:57:58.593Z'
 description: The schema and the sandbox account, in live mode, with no history. Start
   here to write history, or to test setup flows.
-file_sha256: a3ee33965266bf1d8614ce24881ca3e090b8953a1240223a3f97134b15eb992b
+file_sha256: 6bafef1779d1c42b13c601e366dcc2fcb643bee0f275a6c2827b79b7091d2f63
 format_version: 1
 id: empty
 now: '2026-09-01T14:00:00.000Z'
 parent_id: null
-schema_hash: c4632e27a1089c26df122258743e023c3c906b907643d94f91b816269db325e8
+schema_hash: 1c0fc18d5483a53aa754d93bab18b1b3767881431fff9d7b36aec74eb73d6454
 world: seahaven_stripe_world
 world_version: 0.3.0

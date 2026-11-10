@@ -41,7 +41,12 @@ from seahaven_stripe_world.dispatch.params import Param, ParamSpec
 from seahaven_stripe_world.dispatch.resource import ResourceSpec, register
 from seahaven_stripe_world.dispatch.response import Request
 from seahaven_stripe_world.resources import _lookup
-from seahaven_stripe_world.serialize.fields import FieldMap, presence_sets, serializer_for
+from seahaven_stripe_world.serialize.fields import (
+    FieldMap,
+    instance_livemode,
+    presence_sets,
+    serializer_for,
+)
 from seahaven_stripe_world.stripe_errors import stripe_tax_not_set_up
 
 __all__ = [
@@ -543,14 +548,14 @@ def serialize(ctx: seahaven.Ctx, row: Mapping[str, Any]) -> dict[str, Any]:
 def create(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
     """`POST /v1/subscriptions`: the lifecycle's creation flow (the
     hand-written rule — it writes items and invoices and emits)."""
-    params = _accepted_extras(req.params)
+    params = _accepted_extras(req.params, livemode=instance_livemode(ctx))
     if req.metadata is not None:
         params["metadata"] = dict(req.metadata.apply({}))
     params.setdefault("metadata", {})
     return subscription_lifecycle.create_subscription(ctx, params)
 
 
-def _accepted_extras(raw: Mapping[str, Any]) -> dict[str, Any]:
+def _accepted_extras(raw: Mapping[str, Any], *, livemode: bool) -> dict[str, Any]:
     """The params with Q-17's accepted-but-inert families settled: `off_session` is dropped,
     `automatic_tax` refuses when enabled and is dropped otherwise, and
     `pending_invoice_item_interval` is canonicalised (`interval_count` defaults to 1)."""
@@ -558,7 +563,7 @@ def _accepted_extras(raw: Mapping[str, Any]) -> dict[str, Any]:
     params.pop("off_session", None)
     automatic_tax = params.pop("automatic_tax", None)
     if automatic_tax is not None and automatic_tax.get("enabled"):
-        raise stripe_tax_not_set_up("automatic_tax[enabled]")
+        raise stripe_tax_not_set_up("automatic_tax[enabled]", livemode=livemode)
     interval = params.get("pending_invoice_item_interval")
     if interval is not None:
         params["pending_invoice_item_interval"] = {
@@ -573,7 +578,7 @@ def update(ctx: seahaven.Ctx, req: Request) -> dict[str, Any]:
     proration family and `billing_cycle_anchor` drive the Phase 14 side
     effects inside the lifecycle; `payment_behavior` is update-legal
     including `pending_if_incomplete` and consumed here."""
-    params = _accepted_extras(req.params)
+    params = _accepted_extras(req.params, livemode=instance_livemode(ctx))
     params.pop("payment_behavior", None)
     if req.metadata is not None:
         row = _lookup.require_row(

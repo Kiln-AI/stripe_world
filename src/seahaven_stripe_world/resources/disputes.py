@@ -511,18 +511,31 @@ def _apply_update(ctx: seahaven.Ctx, req: Request, row: Mapping[str, Any]) -> di
     if not isinstance(evidence, dict):
         raise seahaven.WorldBug(f"dispute {row['id']}: stored evidence is not an object")
     submitted = req.params.get("evidence")
-    # `submit` is a declared parameter whose VALUE is deliberately unread:
-    # every recording (magic strings and plain evidence alike) moved the
-    # dispute under review on the evidence alone — the parameter's absent-
-    # means-false default never changed anything — and inventing a
-    # `submit: false` branch would be speculating past the recordings.
+    # Q-21 (recorded, D-027 cassette q21_dispute_evidence_submit_false): `submit: false` stages
+    # the evidence (stored, `has_evidence` true) and leaves the status and `submission_count`
+    # alone; an update with `submit` omitted submits, as every earlier recording did. Once
+    # submitted (under review), a further evidence update is refused with the recorded
+    # message (recorded for `submit: false`; taken to hold for any evidence update).
+    submit = req.params.get("submit", True)
+    if (submitted is not None or "submit" in req.params) and row["status"] in (
+        "under_review",
+        "warning_under_review",
+    ):
+        raise invalid_request(
+            "You've reached the maximum number of evidence submissions for this dispute. "
+            "You can learn more about dispute submissions at "
+            "https://stripe.com/docs/disputes/responding or contact us via "
+            "https://support.stripe.com/contact/ if you have any further questions."
+        )
     if isinstance(submitted, dict):
         submitted = dict(submitted)
         for name in EVIDENCE_FILE_FIELDS:
             file_id = submitted.get(name)
             if file_id is not None:
+                # Recorded (D-027 cassette d027_dispute_file_evidence): "No such
+                # file_upload: 'file_…'", 400 `resource_missing`.
                 raise resource_missing(
-                    "file upload", file_id, param=f"evidence[{name}]", status=400
+                    "file_upload", file_id, param=f"evidence[{name}]", status=400
                 )
         if "enhanced_evidence" in submitted:
             submitted["enhanced_evidence"] = _merge_enhanced(
@@ -530,15 +543,14 @@ def _apply_update(ctx: seahaven.Ctx, req: Request, row: Mapping[str, Any]) -> di
             )
         evidence.update(submitted)
     details = _evidence_details(row)
-    details["submission_count"] = int(details.get("submission_count", 0)) + (
-        1 if submitted is not None else 0
-    )
+    submitting = submitted is not None and submit
+    details["submission_count"] = int(details.get("submission_count", 0)) + (1 if submitting else 0)
     details["has_evidence"] = any(
         value is not None for key, value in evidence.items() if key != "enhanced_evidence"
     )
     magic = None
-    if isinstance(submitted, dict):
-        text = submitted.get("uncategorized_text")
+    if submitting:
+        text = evidence.get("uncategorized_text")
         if isinstance(text, str) and text in _MAGIC_STRINGS:
             magic = _MAGIC_STRINGS[text]
     status = row["status"]
@@ -557,7 +569,7 @@ def _apply_update(ctx: seahaven.Ctx, req: Request, row: Mapping[str, Any]) -> di
         # pull as an inquiry are pulled by the escalation.
         status = "needs_response"
         refundable = 0
-    elif submitted is not None:
+    elif submitting:
         # Plain evidence: submitting moves the dispute under review (probed
         # for both tracks) and it stays there — no settle, recorded.
         status = "warning_under_review" if row["status"].startswith("warning") else "under_review"
