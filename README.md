@@ -151,7 +151,7 @@ asyncio.run(main())
 uv run --extra serve python rollouts.py
 ```
 
-[Kiln](https://kiln.tech) connects to the same server as an OpenEnv client.
+[Kiln](https://kiln.app) connects to the same server as an OpenEnv client.
 
 To use the hosted copy instead of a local server, see
 [Connecting to the published world](#connecting-to-the-published-world).
@@ -418,8 +418,8 @@ its OpenAPI spec; see [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 
 ## Created by Kiln AI
 
-Stripe World and Seahaven are built by the team behind [Kiln](https://kiln.tech), a free app and
+Stripe World and Seahaven are built by the team behind [Kiln](https://kiln.app), a free app and
 open-source library for building better AI products. Kiln connects to any Seahaven world: write
-scenarios against a fixture, [evaluate](https://kiln.tech/features/evals) your agent on the state
-it leaves behind, then [auto-optimize](https://kiln.tech/features/auto-optimize) prompts and models
+scenarios against a fixture, [evaluate](https://kiln.app/features/evals) your agent on the state
+it leaves behind, then [auto-optimize](https://kiln.app/features/harness-tuner) prompts and models
 against those evals.
